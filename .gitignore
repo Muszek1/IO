@@ -36,6 +36,11 @@ out/
 # Environment variables
 .env
 
+# Frontend (React / Vite)
+node_modules/
+dist/
+.vite/
+
 # OS
 .DS_Store
 Thumbs.db
