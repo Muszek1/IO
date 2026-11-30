@@ -1,7 +1,7 @@
 package pl.eduevent.event.integration;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,7 +16,7 @@ import java.util.UUID;
  * zwraca domyślne UUID organizatora (konfigurowalne przez eduevent.dev.default-organizer-id).
  */
 @Component
-@ConditionalOnMissingBean(CurrentUserProvider.class)
+@Fallback
 public class StubCurrentUserProvider implements CurrentUserProvider {
 
     private final UUID defaultOrganizerId;

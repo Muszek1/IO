@@ -195,6 +195,10 @@ public class EventService implements EventModuleApi {
 
         requireOwnerOrAdmin(event);
 
+        if (event.getStatus() == EventStatus.ARCHIVED) {
+            throw new InvalidEventStateException("Nie można usunąć zarchiwizowanego wydarzenia.");
+        }
+
         boolean wasPublished = event.getStatus() == EventStatus.PUBLISHED;
         String title = event.getTitle();
 

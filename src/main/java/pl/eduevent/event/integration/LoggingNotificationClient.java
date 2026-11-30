@@ -1,7 +1,7 @@
 package pl.eduevent.event.integration;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -12,7 +12,7 @@ import java.util.UUID;
  */
 @Slf4j
 @Component
-@ConditionalOnMissingBean(NotificationClient.class)
+@Fallback
 public class LoggingNotificationClient implements NotificationClient {
 
     @Override

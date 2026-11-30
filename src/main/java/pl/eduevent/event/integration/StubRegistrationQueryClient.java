@@ -1,6 +1,6 @@
 package pl.eduevent.event.integration;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
@@ -11,7 +11,7 @@ import java.util.UUID;
  * Domyślna implementacja (stub) do czasu podpięcia właściwego Modułu 4.
  */
 @Component
-@ConditionalOnMissingBean(RegistrationQueryClient.class)
+@Fallback
 public class StubRegistrationQueryClient implements RegistrationQueryClient {
 
     @Override
