@@ -121,7 +121,7 @@ export default function AdminPage() {
         </div>
         <div className="stat-card">
           <span className="stat-label">Administratorzy</span>
-          <strong className="stat-value stat-admin">{stats.admin}</strong>
+          <strong className="stat-value">{stats.admin}</strong>
         </div>
         <div className="stat-card">
           <span className="stat-label">Organizatorzy</span>
@@ -154,6 +154,7 @@ export default function AdminPage() {
               key={f.key}
               type="button"
               className={`tab ${roleFilter === f.key ? 'tab-active' : ''}`}
+              aria-pressed={roleFilter === f.key}
               onClick={() => setRoleFilter(f.key)}
             >
               {f.label}
@@ -176,6 +177,18 @@ export default function AdminPage() {
       ) : filteredUsers.length === 0 ? (
         <div className="empty-state">
           <p>Brak kont spełniających wybrane kryteria.</p>
+          {(roleFilter !== 'ALL' || searchQuery) && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setRoleFilter('ALL');
+                setSearchQuery('');
+              }}
+            >
+              Wyczyść filtry
+            </button>
+          )}
         </div>
       ) : (
         <div className="events-grid">
@@ -224,7 +237,7 @@ export default function AdminPage() {
                   </div>
                   <button
                     type="button"
-                    className="btn btn-sm btn-primary"
+                    className="btn btn-primary"
                     disabled={saving || selected === user.role}
                     onClick={() => handleSaveRole(user)}
                   >

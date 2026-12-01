@@ -54,7 +54,7 @@ export default function RegisterPage({ onRegistered }) {
   };
 
   return (
-    <div className="modal auth-card">
+    <div className="modal modal-narrow auth-card">
       <div className="modal-header">
         <h2>Utwórz konto</h2>
       </div>

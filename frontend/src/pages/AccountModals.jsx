@@ -72,7 +72,7 @@ export function EditProfileModal({ onClose, onSaved }) {
       <form onSubmit={handleSubmit} className="modal-body" noValidate>
         {form.errorMessage && <div className="alert alert-error">{form.errorMessage}</div>}
         <div className="form-row">
-          <FormField label="Imię *" autoComplete="given-name" autoFocus {...form.fieldProps('firstName')} />
+          <FormField label="Imię *" autoComplete="given-name" {...form.fieldProps('firstName')} />
           <FormField label="Nazwisko *" autoComplete="family-name" {...form.fieldProps('lastName')} />
         </div>
         <FormField label="Adres e-mail *" type="email" autoComplete="email" {...form.fieldProps('email')} />
@@ -107,7 +107,6 @@ export function ChangeLoginModal({ onClose, onSaved }) {
         <FormField
           label="Nowy login *"
           autoComplete="username"
-          autoFocus
           hint="3–64 znaki: litery ASCII, cyfry, kropki, myślniki, podkreślenia. Bieżąca sesja pozostaje aktywna."
           {...form.fieldProps('newLogin')}
         />
@@ -163,7 +162,6 @@ export function ChangePasswordModal({ onClose }) {
           label="Obecne hasło *"
           type="password"
           autoComplete="current-password"
-          autoFocus
           {...form.fieldProps('oldPassword')}
         />
         <div className="form-row">

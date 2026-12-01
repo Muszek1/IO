@@ -35,7 +35,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <section className="panel">
+      <section className="event-card">
         <div className="panel-header">
           <div className="details-title-wrap">
             <h2 className="event-title">

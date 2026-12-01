@@ -145,6 +145,7 @@ function Shell() {
                 <a
                   href="#/profile"
                   className={`tab ${route !== 'admin' ? 'tab-active' : ''}`}
+                  aria-current={route !== 'admin' ? 'page' : undefined}
                 >
                   Mój profil
                 </a>
@@ -152,6 +153,7 @@ function Shell() {
                   <a
                     href="#/admin"
                     className={`tab ${route === 'admin' ? 'tab-active' : ''}`}
+                    aria-current={route === 'admin' ? 'page' : undefined}
                   >
                     Administracja
                   </a>

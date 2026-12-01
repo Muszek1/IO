@@ -36,7 +36,7 @@ export default function LoginPage() {
           {notice.text}
         </div>
       )}
-      <div className="modal auth-card">
+      <div className="modal modal-narrow auth-card">
         <div className="modal-header">
           <h2>Zaloguj się</h2>
         </div>
@@ -48,9 +48,9 @@ export default function LoginPage() {
             </div>
           )}
 
-          <FormField label="Login" autoComplete="username" {...form.fieldProps('login')} />
+          <FormField label="Login *" autoComplete="username" {...form.fieldProps('login')} />
           <FormField
-            label="Hasło"
+            label="Hasło *"
             type="password"
             autoComplete="current-password"
             {...form.fieldProps('password')}
