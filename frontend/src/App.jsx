@@ -66,7 +66,6 @@ function Shell() {
           <div>
             <div className="brand-row">
               <span className="brand-logo">EduEvent</span>
-              <span className="module-pill">Moduł 1 · Konta i role</span>
             </div>
             <p className="subtitle">
               Rejestracja, logowanie i zarządzanie kontami użytkowników
