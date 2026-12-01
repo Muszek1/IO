@@ -146,6 +146,10 @@ Flyway zastosuje migrację przy starcie, a Hibernate zweryfikuje schemat. Domyś
 
 Operacje chronione używają `Authorization: Bearer <sessionId>`. Kontrakt OpenAPI jest dostępny pod `http://localhost:8080/openapi/module-1.yaml` i jako [plik YAML](src/main/resources/static/openapi/module-1.yaml). Schematy żądań, odpowiedzi i błędów opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#2-rest-api).
 
+## Frontend
+
+Interfejs React + Vite znajduje się w katalogu [`frontend/`](frontend/README.md). Przy działającym backendzie uruchom go poleceniami `npm install` i `npm run dev` z katalogu `frontend`. Aplikacja jest dostępna pod `http://localhost:5173`. Adres backendu dla proxy Vite ustawia zmienna `BACKEND_URL`, domyślnie `http://localhost:8080`.
+
 ## Integracja z innymi modułami
 
 - `IAuth` obsługuje konta i sesje oraz zwraca tożsamość z aktualną rolą.
