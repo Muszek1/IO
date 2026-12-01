@@ -66,7 +66,7 @@ src/
 
 ## Pierwszy administrator
 
-Rolę `ADMIN` pierwszemu kontu nadaje operator skryptem SQL — zobacz [przewodnik](../docs/MODULE_1_INTEGRATION_GUIDE.md#pierwszy-administrator). Przy bazie z kontenera z README, z głównego katalogu repozytorium:
+Zarejestruj konto operatora i potwierdź jego tożsamość. Operator bazy może nadać rolę pierwszemu kontu `ADMIN` przez [skrypt SQL](../scripts/grant-first-admin.sql). Skrypt wymaga UUID, loginu i e-maila aktywnego konta `PARTICIPANT` oraz braku administratora w bazie. Dla kontenera z instrukcji szybkiego startu wykonaj poniższe polecenie z katalogu głównego repozytorium.
 
 ```bash
 docker exec -i eduevent-pg-dev psql -X -U eduevent_dev -d eduevent \

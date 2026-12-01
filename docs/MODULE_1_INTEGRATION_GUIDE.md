@@ -1,72 +1,83 @@
-# EduEvent — integracja Modułu 1
+# Jak korzystać z API Modułu 1
 
-Moduł 1 udostępnia konta, sesje i role użytkowników. Frontend integruje się przez REST, a pozostałe moduły wspólnego monolitu przez interfejsy Java. Instrukcje uruchomienia są w [README projektu](../README.md#uruchomienie-lokalne) i [README frontendu](../frontend/README.md#uruchomienie).
+Frontend wywołuje REST API. Moduły działające w tym samym monolicie wstrzykują interfejsy Java z pakietu `pl.eduevent.users.api`.
 
-## Instrukcja dla zespołu Modułu 2
+## REST API
 
-Gałąź `Modul1` dostarcza tylko Moduł 1. Gotowy przykład rozwiązania konfliktów jest w lokalnym commicie `62130f4` na gałęzi `codex/io-integration-reference`. Sprawdzono go z kopią `IO/main` na `fc446a7`. Włączenie samodzielnej gałęzi `Modul1` zwykłym scaleniem Git nadal może wymagać rozwiązania konfliktów w plikach wspólnych.
+Lokalny adres backendu to `http://localhost:8080`. We frontendzie z proxy Vite używaj ścieżek względnych, np. `/api/v1/users/me`. Szczegółowe schematy żądań, odpowiedzi i błędów są w [OpenAPI](../src/main/resources/static/openapi/module-1.yaml), dostępnym również pod `GET /openapi/module-1.yaml`.
 
-1. **Build i konfiguracja.** Zachowaj jeden `pom.xml`, jedną klasę startową `pl.eduevent.EduEventApplication`, jeden `application.yml` i jeden Compose. W POM Modułu 2 zachowaj Lombok z konfiguracją procesora adnotacji i Springdoc. Dodaj zależności Testcontainers i wykonanie Failsafe z POM Modułu 1. Zepnij konfiguracje portu, datasource i Flyway zgodnie z następną sekcją. Aplikacja musi skanować pakiety obu modułów. Jeżeli pozostały dwa beany `Clock`, oznacz zegar czasu lokalnego wydarzeń jako `@Primary`. Moduł 1 wybiera własny zegar UTC przez `@Qualifier("userSessionClock")`.
-2. **Tożsamość w Module 2.** W `event/integration` zastąp `StubCurrentUserProvider` implementacją `CurrentUserProvider`, która pobiera UUID oraz role z uwierzytelnionego żądania. Dostosuj łańcuch Spring Security Modułu 1, by obsługiwał także `/api/events/**` i wyprzedzał ogólny łańcuch IO. Filtr Bearer wywołuje `IAuth.validateSession` i zapisuje zweryfikowany UUID oraz rolę w kontekście. Brak uwierzytelnienia daje pustą tożsamość i brak ról. Usuń fallback do demonstracyjnego organizatora. Zarządzanie wydarzeniami wymaga sesji, a serwis sprawdza aktualną rolę i właściciela zasobu. Odczyt szczegółów opublikowanego wydarzenia może działać dla gościa, zaś szkic pozostaje chroniony.
-3. **Frontend.** Zostaw jedną konfigurację Vite, jeden plik wejściowy i jeden `App.jsx`. Przenieś widok wydarzeń do komponentu dostępnego z nawigacji organizatora i administratora. Klient HTTP wydarzeń korzysta z istniejącego stanu sesji kont i wysyła Bearer do `/api/events/**`. W lokalnym środowisku jeden proxy Vite kieruje `/api` do wspólnego backendu. Użyj jednego pliku lock i sprawdź `npm ci`.
-4. **Weryfikacja po scaleniu.** Uruchom `mvnw clean verify`, `npm test` i `npm run build`. Sprawdź, czy organizator zapisuje wydarzenie ze swoim UUID, uczestnik nie może zarządzać wydarzeniem, a wyłączenie konta odrzuca jego sesje zarówno w profilu, jak i w panelu wydarzeń.
-
-## 2. REST API
-
-Frontend i klienci HTTP korzystają z [OpenAPI](../src/main/resources/static/openapi/module-1.yaml), dostępnego w uruchomionej aplikacji pod `GET /openapi/module-1.yaml`. Plik zawiera pełne schematy żądań, odpowiedzi i błędów.
-
-| Metoda | Ścieżka | Operacja | Dostęp |
+| Metoda i ścieżka | Dostęp | Pola JSON żądania | Sukces |
 |---|---|---|---|
-| POST | `/api/v1/auth/register` | Rejestracja uczestnika | Publiczny |
-| POST | `/api/v1/auth/login` | Utworzenie sesji | Publiczny |
-| POST | `/api/v1/auth/logout` | Odwołanie bieżącej sesji | Sesja |
-| GET | `/api/v1/users/me` | Własny profil, tożsamość i aktualna rola | Sesja |
-| PATCH | `/api/v1/users/me` | Edycja danych profilu | Sesja |
-| PATCH | `/api/v1/users/me/login` | Zmiana loginu | Sesja |
-| PATCH | `/api/v1/users/me/password` | Zmiana hasła | Sesja |
-| GET | `/api/v1/admin/users` | Lista kont i ich ról | Sesja i rola `ADMIN` |
-| PATCH | `/api/v1/admin/users/{userId}/role` | Zmiana roli konta | Sesja i rola `ADMIN` |
+| `POST /api/v1/auth/register` | Publiczny | `login`, `password`, `firstName`, `lastName`, `email` | 201, profil nowego uczestnika |
+| `POST /api/v1/auth/login` | Publiczny | `login`, `password` | 200, `sessionId` i `expiresAt` |
+| `POST /api/v1/auth/logout` | Sesja | — | 204 |
+| `GET /api/v1/users/me` | Sesja | — | 200, własny profil i aktualna rola |
+| `PATCH /api/v1/users/me` | Sesja | `firstName`, `lastName`, `email` | 204 |
+| `PATCH /api/v1/users/me/login` | Sesja | `newLogin` | 204 |
+| `PATCH /api/v1/users/me/password` | Sesja | `oldPassword`, `newPassword` | 204 |
+| `GET /api/v1/admin/users` | Sesja z rolą `ADMIN` | — | 200, lista kont |
+| `PATCH /api/v1/admin/users/{userId}/role` | Sesja z rolą `ADMIN` | `role` | 204 |
 
-- Logowanie zwraca `sessionId` i `expiresAt`. Żądania chronione wysyłaj z `Authorization: Bearer <sessionId>`. Frontend pobiera `GET /api/v1/users/me` po logowaniu i przy odtwarzaniu sesji. Do lokalnej integracji użyj proxy Vite. Przy osobnych originach ustal politykę CORS.
-- Po zmianie hasła wszystkie sesje konta tracą ważność. Gdy zmiana hasła zwróci 401, sprawdź profil z tym samym tokenem. Ważna sesja wskazuje na błędne stare hasło, a 401 z profilu oznacza konieczność ponownego logowania. Po 403 odśwież profil i uprawnienia.
-- Role kont to `ADMIN`, `ORGANIZER` i `PARTICIPANT`. Publiczna rejestracja nadaje `PARTICIPANT`. UI korzysta z aktualnej roli odczytanej z serwera, a uprawnienia egzekwuje backend.
-- `users.is_active = false` blokuje logowanie i walidację sesji. Wyłączenie konta unieważnia jego sesje. Ponowna aktywacja wymaga nowego logowania.
+Pola wymienione w tabeli są obowiązkowe. Dla żądań z treścią ustaw `Content-Type: application/json`. Profil i wpis na liście kont zawierają `id`, `login`, `firstName`, `lastName`, `email` i `role`. Role to `ADMIN`, `ORGANIZER` i `PARTICIPANT`. Parametr `userId` w ścieżce oznacza UUID konta. Odpowiedź 204 ma puste body.
 
-## Publiczne interfejsy Java
+### Logowanie i użycie sesji
 
-Wstrzykuj przez konstruktor Springa interfejsy z pakietu `pl.eduevent.users.api`. Pakiet zawiera również publiczne DTO, `Role` i wyjątki kontraktowe. Moduły monolitu wywołują te interfejsy bezpośrednio.
+1. Po rejestracji wykonaj osobne żądanie logowania i odbierz `sessionId`.
+2. W każdym żądaniu chronionym ustaw `Authorization: Bearer <sessionId>`. Po logowaniu i przy odtwarzaniu sesji pobierz `GET /api/v1/users/me`, aby ustalić tożsamość i aktualną rolę.
+3. Po wylogowaniu usuń bieżący token z klienta. Po zmianie hasła wszystkie sesje konta tracą ważność. Wyłączenie konta blokuje logowanie i unieważnia sesje. Po ponownej aktywacji użytkownik musi zalogować się ponownie.
 
-| Interfejs | Metody publiczne | Zastosowanie |
-|---|---|---|
-| [`IAuth`](../src/main/java/pl/eduevent/users/api/IAuth.java) | `register`, `login`, `logout`, `validateSession` | Konta i sesje. `validateSession(UUID sessionId)` zwraca `AuthenticatedUserDto` z UUID konta i aktualną rolą. |
-| [`IUserProfile`](../src/main/java/pl/eduevent/users/api/IUserProfile.java) | `getOwnProfile`, `updateProfile`, `changeLogin`, `changePassword`, `getAllUsers`, `changeUserRole` | Własne konto i operacje administratora. Lista kont i zmiana roli wymagają ważnej sesji administratora. |
-| `IUserProfile` | `findUserName`, `findUserNames`, `findUserContact` | Dane nazwiskowe i kontaktowe dla zaufanych modułów w monolicie. Brak konta daje pusty `Optional` lub pominięcie w wyniku zbiorczym. |
+```js
+async function getOwnProfile(sessionId) {
+  const response = await fetch('/api/v1/users/me', {
+    headers: { Authorization: `Bearer ${sessionId}` }
+  });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+```
 
-- Moduły 2 i 3 pobierają nazwę organizatora przez `findUserName`. Moduły 4 i 5 ustalają UUID użytkownika przez `validateSession`. Moduł 6 pobiera nazwiska przez `findUserNames`, a Moduł 7 adres odbiorcy przez `findUserContact`. Moduł 8 korzysta z `getAllUsers` i `changeUserRole`.
-- Nieważna sesja daje `InvalidSessionException`, a brak uprawnień do operacji konta `AccessDeniedException`. Wywołujący moduł sam sprawdza prawo użytkownika do własnego wydarzenia, zapisu lub raportu. W rekordach biznesowych przechowuj UUID konta. Dane nazwiskowe i e-mail odbieraj przez kontrakt Java.
+Błędy modułu mają format `application/problem+json`. Używaj statusu HTTP do sterowania przepływem. **400** oznacza błędne dane, **401** błędne poświadczenia lub brak ważnej sesji, **403** brak uprawnień, **404** brak wskazanego konta przy zmianie roli, a **409** konflikt loginu lub e-maila. Jeśli zmiana hasła zwróci 401, sprawdź profil z tym samym tokenem. 200 wskazuje błędne stare hasło, a 401 z profilu oznacza konieczność ponownego logowania.
 
-## 7. PostgreSQL i ORM
+## Interfejsy Java
 
-| Stan bazy | Sposób integracji |
+W komponencie Springa wstrzyknij [`IAuth`](../src/main/java/pl/eduevent/users/api/IAuth.java) i [`IUserProfile`](../src/main/java/pl/eduevent/users/api/IUserProfile.java) przez konstruktor. W tym samym pakiecie znajdują się DTO, `Role` i wyjątki kontraktowe.
+
+| Interfejs i metody | Kiedy użyć |
 |---|---|
-| Baza `main` z oryginalnymi migracjami IO V1/V2 | Zachowaj V1/V2 i historię `flyway_schema_history`. We wspólnym backendzie ustaw `spring.flyway.locations=classpath:db/migration,classpath:db/io-integration,classpath:db/account-lifecycle`. Flyway zastosuje V3 i V4. |
-| Nowa lub dotychczasowa samodzielna baza Modułu 1 | Domyślna konfiguracja `Modul1` skanuje `db/standalone` i `db/account-lifecycle`. Pusta baza dostanie V1 i V4. Istniejąca baza Modułu 1 z V1 dostanie V4. |
-| Baza po ręcznej podmianie `users` lub z `flyway_schema_history_accounts` | Najpierw porównaj rzeczywisty schemat i historię z kopią bazy. Ten wariant wymaga osobnego uzgodnienia migracji. |
+| `IAuth.register`, `login`, `logout` | Utworzenie konta uczestnika oraz rozpoczęcie i zakończenie sesji |
+| `IAuth.validateSession(UUID sessionId)` | Ustalenie tożsamości przed operacją chronioną. Zwraca `AuthenticatedUserDto` z UUID konta i aktualną rolą. |
+| `IUserProfile.getOwnProfile`, `updateProfile`, `changeLogin`, `changePassword` | Odczyt lub zmiana danych właściciela sesji |
+| `IUserProfile.getAllUsers`, `changeUserRole` | Lista kont i zmiana roli przez aktualnego administratora |
+| `IUserProfile.findUserName`, `findUserNames`, `findUserContact` | Odczyt imion, nazwisk i adresu e-mail dla zaufanego modułu. Brak konta daje pusty `Optional` lub pominięcie w wyniku zbiorczym. |
 
-[V3](../src/main/resources/db/io-integration/V3__extend_users_with_accounts_and_sessions.sql) dodaje istniejącym kontom login `user-<uuid>`, unikalność znormalizowanego e-maila i tabelę `user_sessions`. Zachowuje UUID oraz klucze obce. PostgreSQL wycofa V3 w razie kolizji e-maili po normalizacji. [V4](../src/main/resources/db/account-lifecycle/V4__revoke_sessions_when_account_is_disabled.sql) unieważnia istniejące sesje wyłączonych kont i dodaje trigger odwołujący sesje w tej samej transakcji co wyłączenie konta. Przed migracją na współdzielonej bazie sprawdź historię Flyway i wykonaj próbę na kopii danych.
+```java
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import pl.eduevent.users.api.AuthenticatedUserDto;
+import pl.eduevent.users.api.IAuth;
+import pl.eduevent.users.api.IUserProfile;
 
-Konfiguracja przyjmuje `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` i `POSTGRES_PASSWORD` albo nadpisania `DB_URL`, `DB_USERNAME` i `DB_PASSWORD`. Szczegóły są w [application.yml](../src/main/resources/application.yml) i [Docker Compose](../docker-compose.yml).
+@Component
+class AccountAccess {
+    private final IAuth auth;
+    private final IUserProfile profiles;
 
-### Pierwszy administrator
+    AccountAccess(IAuth auth, IUserProfile profiles) {
+        this.auth = auth;
+        this.profiles = profiles;
+    }
 
-Zarejestruj konto operatora, potwierdź jego tożsamość i przekaż jego UUID, login i e-mail jako parametry `account_id`, `account_login` i `account_email` do [skryptu psql](../scripts/grant-first-admin.sql). Uruchom skrypt na właściwej bazie jako operator. Zadziała dla pasującego konta `PARTICIPANT`, gdy baza nie ma administratora. Kolejne nadania ról wykonuje administrator przez REST lub `IUserProfile`.
+    AuthenticatedUserDto caller(UUID sessionId) {
+        return auth.validateSession(sessionId);
+    }
 
-## 9. Testy i stan implementacji
+    String displayName(UUID userId) {
+        return profiles.findUserName(userId)
+                .map(user -> user.firstName() + " " + user.lastName())
+                .orElse("Użytkownik");
+    }
+}
+```
 
-| Wymagania | Sprawdzony zakres |
-|---|---|
-| WF-01–WF-04 | Rejestracja, sesja, własny profil, login i hasło |
-| WF-05–WF-07 | Lista kont, zmiany ról, kontrola dostępu i publiczne kontrakty Java |
-| WNF-01–WNF-02 | Haszowanie BCrypt, walidacja danych i ograniczenia bazy |
-
-Testy Modułu 1 uruchamiaj przez `.\mvnw.cmd clean verify` lub `./mvnw clean verify`. Schemat IO V1/V2 jest dostępny wyłącznie jako fixture testowy. Testy sprawdzają przejście V2 → V4, zachowanie powiązań kont z wydarzeniami, wycofanie V3 przy kolizji e-maili oraz ponowne logowanie po aktywacji konta.
+`InvalidSessionException` oznacza brak ważnej sesji, a `AccessDeniedException` brak uprawnień do operacji konta. Po walidacji sesji moduł wywołujący sam sprawdza prawo użytkownika do swojego zasobu, np. wydarzenia lub raportu. W rekordach biznesowych przechowuj UUID **konta**, odczytany przez `validateSession(sessionId).id()`.

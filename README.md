@@ -128,7 +128,7 @@ docker exec eduevent-pg-dev pg_isready -h 127.0.0.1 -U eduevent_dev -d eduevent
 | Windows / PowerShell | `.\mvnw.cmd spring-boot:run` |
 | Linux / macOS | `./mvnw spring-boot:run` |
 
-Flyway zastosuje migrację przy starcie, a Hibernate zweryfikuje schemat. Domyślny adres API to `http://localhost:8080/api/v1`. Zmienna `SESSION_TTL` jest opcjonalna i domyślnie wynosi `PT24H`. Procedurę nadania pierwszej roli ADMIN opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#pierwszy-administrator).
+Flyway zastosuje migrację przy starcie, a Hibernate zweryfikuje schemat. Domyślny adres API to `http://localhost:8080/api/v1`. Zmienna `SESSION_TTL` jest opcjonalna i domyślnie wynosi `PT24H`. Procedurę nadania pierwszej roli ADMIN opisuje [instrukcja uruchomienia frontendu](frontend/README.md#pierwszy-administrator).
 
 ### PostgreSQL Modułu 1 (Docker Compose)
 
@@ -144,7 +144,7 @@ W PowerShell użyj `Copy-Item .env.example .env`. Uzupełnij `POSTGRES_PASSWORD`
 
 Flyway na pustej bazie Modułu 1 wykonuje samodzielną migrację V1 i migrację V4. Na istniejącej bazie samodzielnego Modułu 1 z V1 wykona tylko V4. V4 unieważnia sesje po wyłączeniu konta. Wspólny backend z `main` wymaga własnego zestawu lokalizacji migracji zgodnie z instrukcją integracji.
 
-Szczegóły wariantów i ograniczenia migracji opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#7-postgresql-i-orm).
+We wspólnym backendzie IO zachowaj V1/V2 i historię Flyway. Ustaw `spring.flyway.locations=classpath:db/migration,classpath:db/io-integration,classpath:db/account-lifecycle`, aby zastosować [V3](src/main/resources/db/io-integration/V3__extend_users_with_accounts_and_sessions.sql) i [V4](src/main/resources/db/account-lifecycle/V4__revoke_sessions_when_account_is_disabled.sql). Przećwicz migrację na kopii bazy. Kolizje znormalizowanych e-maili przerywają V3, a ręczna podmiana `users` lub osobna historia Flyway wymaga sprawdzenia schematu.
 
 ## REST API
 
@@ -160,7 +160,7 @@ Szczegóły wariantów i ograniczenia migracji opisuje [przewodnik integracyjny]
 | GET | `/api/v1/admin/users` | Lista kont i ról | Ważna sesja z rolą `ADMIN` |
 | PATCH | `/api/v1/admin/users/{userId}/role` | Zmiana roli konta | Ważna sesja z rolą `ADMIN` |
 
-Operacje chronione używają `Authorization: Bearer <sessionId>`. Kontrakt OpenAPI jest dostępny pod `http://localhost:8080/openapi/module-1.yaml` i jako [plik YAML](src/main/resources/static/openapi/module-1.yaml). Schematy żądań, odpowiedzi i błędów opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#2-rest-api).
+Operacje chronione używają `Authorization: Bearer <sessionId>`. Kontrakt OpenAPI jest dostępny pod `http://localhost:8080/openapi/module-1.yaml` i jako [plik YAML](src/main/resources/static/openapi/module-1.yaml). Przykłady wywołań opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#rest-api).
 
 ## Frontend
 
@@ -185,8 +185,7 @@ JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzy
 
 | Dokument | Od czego zacząć |
 |---|---|
-| [Przewodnik techniczny i integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md) | Frontend — REST, React i sesje. Moduły 2–8 — kontrakty Java. Integracja systemu — baza i konfiguracja. |
-| [Wymagania Modułu 1 i testy](docs/MODULE_1_INTEGRATION_GUIDE.md#9-testy-i-stan-implementacji) | Mapa wymagań, kodu i testów. Źródłowa specyfikacja `docs/MODULE_1_SPEC.md` jest materiałem lokalnym. |
+| [Przewodnik po API Modułu 1](docs/MODULE_1_INTEGRATION_GUIDE.md) | REST, sesje i interfejsy Java dla pozostałych modułów |
 | [OpenAPI](src/main/resources/static/openapi/module-1.yaml) | Kontrakt HTTP do importu w narzędziach API |
 
 ## Autorzy
