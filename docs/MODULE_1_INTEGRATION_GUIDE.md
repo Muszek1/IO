@@ -44,7 +44,7 @@ W modularnym monolicie React lub inny klient zewnętrzny komunikuje się przez H
 - Publiczne kontrakty używają DTO, a modele domenowe pozostają wewnętrzne. Porty repozytoriów zwracają `Optional` dla pojedynczych odczytów, a niepowodzenia operacji sygnalizują typowane wyjątki. Diagramowy `IPersistence` realizują `UserRepository`, `SessionRepository` i ich adaptery.
 - Czas sesji to `Instant` zgodny z UTC. Slajdy modułu 6 i 14 oraz slajdy architektury 26 i 28 doprecyzowują granice integracji. Lista obecności korzysta z nazwisk wybranych kont. Kalendarz pobiera tożsamość z Modułu 1, a dane wydarzeń z modułów odpowiedzialnych za wydarzenia i zapisy.
 
-Materiały uzupełniające obejmują [README](../README.md), [dziennik postępu](IMPLEMENTATION_PROGRESS.md) i [kontrakt HTTP OpenAPI](../src/main/resources/static/openapi/module-1.yaml). Lokalne materiały wejściowe w `docs/` to `MODULE_1_SPEC.md`, `CODEX_PROMPT.md` oraz `IO_lab_2026-2027_Projekt-EduEvent.md`.
+Materiały uzupełniające to [README](../README.md) i [kontrakt HTTP OpenAPI](../src/main/resources/static/openapi/module-1.yaml). Lokalne materiały wejściowe w `docs/` to `MODULE_1_SPEC.md`, `CODEX_PROMPT.md` oraz `IO_lab_2026-2027_Projekt-EduEvent.md`.
 
 ## 2. REST API
 
@@ -511,7 +511,7 @@ Ponowne `.\mvnw.cmd -B -ntp clean verify` wykonane 30 listopada 2026 na JDK 21.0
 | WNF-01 Ochrona haseł | `PasswordHasher` używa BCrypt z kosztem 12 i losową solą. Żądania przyjmują hasło wyłącznie do zapisu, a odpowiedzi profilu i listy zawierają jawnie określone pola. | `PasswordHasherTest.independentlySaltsHashesAndVerifiesExactInput`, `ContractDtoTest.registrationAcceptsPasswordWithoutSerializingOrPrintingIt` |
 | WNF-02 Walidacja | `UserValidation` stosuje te same reguły dla wywołań Java i HTTP. `AccountJsonConfiguration` sprawdza kształt i typy pól żądania. Migracja wymusza integralność referencyjną, unikalność i dopuszczalne role. | `UserValidationTest.passwordsKeepWhitespaceAndAreBoundedInCodePointsAndUtf8Bytes`, `PersistenceIT.databaseRejectsUnknownRolesAndNoncanonicalIdentity`, `AccountHttpIT.adminChangesTakeEffectOnExistingSessionsAndNumericRolesAreRejected` |
 
-`OpenApiContractTest.documentsEveryModuleRouteAndResolvesEveryReference` porównuje dziewięć par metoda–ścieżka i kody sukcesu z kontrolerami oraz rozwiązywalność odwołań w YAML. `AccountHttpIT` sprawdza też publikację OpenAPI i odpowiedź 401 przez rzeczywisty port osadzonego Tomcata. Historia sześciu etapów znajduje się w [dzienniku postępu](IMPLEMENTATION_PROGRESS.md).
+`OpenApiContractTest.documentsEveryModuleRouteAndResolvesEveryReference` porównuje dziewięć par metoda–ścieżka i kody sukcesu z kontrolerami oraz rozwiązywalność odwołań w YAML. `AccountHttpIT` sprawdza też publikację OpenAPI i odpowiedź 401 przez rzeczywisty port osadzonego Tomcata.
 
 ## 10. Otwarte kwestie integracyjne
 

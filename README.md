@@ -70,7 +70,7 @@ src/main/java/pl/eduevent/users/
 
 src/main/resources/           konfiguracja, migracje i OpenAPI
 src/test/java/                testy jednostkowe i integracyjne
-docs/                         przewodnik integracyjny i raport postępu
+docs/                         przewodnik integracyjny
 ```
 
 ## Role użytkowników
@@ -159,7 +159,7 @@ Operacje chronione używają `Authorization: Bearer <sessionId>`. Kontrakt OpenA
 | Testy Surefire bez Dockera | `.\mvnw.cmd test` | `./mvnw test` |
 | Pełny build i testy integracyjne | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
 
-JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzystają z Testcontainers, PostgreSQL oraz Spring MVC. **Ostatnia zweryfikowana kompilacja zaliczyła 86 testów** — 68 w Surefire i 18 w Failsafe, bez błędów i pominięć. [Raport postępu](docs/IMPLEMENTATION_PROGRESS.md)
+JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzystają z Testcontainers, PostgreSQL oraz Spring MVC. **Ostatnia zweryfikowana kompilacja zaliczyła 86 testów** — 68 w Surefire i 18 w Failsafe, bez błędów i pominięć.
 
 ## Dokumentacja
 
@@ -167,18 +167,7 @@ JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzy
 |---|---|
 | [Przewodnik techniczny i integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md) | Frontend — REST, React i sesje. Moduły 2–8 — kontrakty Java. Integracja systemu — baza i konfiguracja. |
 | [Wymagania Modułu 1 i testy](docs/MODULE_1_INTEGRATION_GUIDE.md#9-testy-i-stan-implementacji) | Mapa wymagań, kodu i testów. Źródłowa specyfikacja `docs/MODULE_1_SPEC.md` jest materiałem lokalnym. |
-| [Raport postępu implementacji](docs/IMPLEMENTATION_PROGRESS.md) | Etapy, decyzje i wyniki weryfikacji |
 | [OpenAPI](src/main/resources/static/openapi/module-1.yaml) | Kontrakt HTTP do importu w narzędziach API |
-
-## Status projektu
-
-| Obszar | Stan |
-|---|---|
-| Backend Modułu 1 | Ukończony |
-| Weryfikacja | Testy automatyczne zaliczone |
-| Persystencja | Encje i migracja zweryfikowane na izolowanym PostgreSQL |
-| Integracja systemowa | Oczekuje na docelową bazę i włączenie do wspólnego monolitu |
-| Ustalenia architektoniczne | Nazwy tabel i numeracja migracji, transport i czas sesji oraz dostęp do katalogu nazw i kontaktów |
 
 ## Autorzy
 
