@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './auth/AuthProvider.jsx';
 import { navigate, useHashRoute } from './auth/navigation.js';
 import RoleBadge from './components/RoleBadge.jsx';
+import AdminPage from './pages/AdminPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
@@ -51,6 +52,12 @@ function Shell() {
   useEffect(() => {
     if (auth.status === 'authenticated' && onGuestRoute) navigate('profile');
   }, [auth.status, onGuestRoute]);
+
+  // Przed wejściem do widoku zależnego od roli pobieramy aktualną rolę z serwera.
+  const { status, refreshProfile } = auth;
+  useEffect(() => {
+    if (status === 'authenticated' && route === 'admin') refreshProfile().catch(() => {});
+  }, [status, route, refreshProfile]);
 
   return (
     <div className="app-shell">
@@ -154,7 +161,7 @@ function Shell() {
 
             {route === 'admin' ? (
               isAdmin ? (
-                <div className="empty-state">Panel administratora — etap 4.</div>
+                <AdminPage />
               ) : (
                 <div className="empty-state">
                   <p>Ten widok jest dostępny tylko dla administratora.</p>

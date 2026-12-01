@@ -64,6 +64,28 @@ a.tab {
   color: var(--draft-text);
 }
 
+.stat-admin {
+  color: var(--danger);
+}
+
+.stat-organizer {
+  color: var(--primary);
+}
+
+/* Zmiana roli w stopce karty konta */
+.role-actions {
+  align-items: flex-end;
+}
+
+.role-actions .form-group {
+  flex: 1 1 160px;
+}
+
+.role-actions select {
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+
 /* Panel treści: wygląd .event-card */
 .panel {
   background: var(--surface);
