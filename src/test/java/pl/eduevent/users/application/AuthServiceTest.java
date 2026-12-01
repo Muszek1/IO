@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static pl.eduevent.users.application.ServiceFixture.*;
 
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,6 +83,19 @@ class AuthServiceTest {
         assertEquals(new AuthenticatedUserDto(owner.getId(), newRole), auth.validateSession(id));
         data.accounts.remove(owner.getId());
         assertThrows(InvalidSessionException.class, () -> auth.validateSession(id));
+    }
+
+    @Test
+    void rejectsSessionRevokedDuringRoleLookup() {
+        User owner = data.account("anna", Role.PARTICIPANT);
+        UUID sessionId = data.signIn(owner);
+        when(data.users.findById(owner.getId())).thenAnswer(call -> {
+            data.tokens.get(sessionId).invalidate();
+            owner.changeRole(Role.ADMIN);
+            return Optional.of(owner);
+        });
+
+        assertThrows(InvalidSessionException.class, () -> auth.validateSession(sessionId));
     }
 
     @Test

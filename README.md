@@ -2,6 +2,59 @@
 
 Backend zarządzania kontami i sesjami w modularnym monolicie EduEvent. Pakiet `pl.eduevent.users.api` jest punktem wejścia dla zespołów implementujących moduły 2–8.
 
+## Uruchomienie lokalne
+
+Potrzebujesz JDK 21 (`JAVA_HOME`), Maven Wrapper z repozytorium i dostępnej bazy PostgreSQL. Pierwsze uruchomienie wrappera pobiera Maven 3.9.11 i zależności z Maven Central. Testy integracyjne korzystają z Dockera i obrazu `postgres:17`.
+
+| Zmienna | Znaczenie |
+|---|---|
+| `DB_URL` | Wymagany JDBC URL dostępnej bazy, np. `jdbc:postgresql://127.0.0.1:55432/eduevent` |
+| `DB_USERNAME`, `DB_PASSWORD` | Wymagane dane logowania do PostgreSQL |
+| `SESSION_TTL` | Czas ważności sesji w formacie ISO 8601, domyślnie `PT24H` |
+
+Jeśli masz już bazę deweloperską, ustaw powyższe zmienne dla tej bazy. Aby przygotować osobną, lokalną bazę w Dockerze, wykonaj poniższe polecenia w PowerShell. Wybrane hasło dotyczy tylko lokalnego kontenera.
+
+```powershell
+$dbCredential = Get-Credential -UserName 'eduevent_dev' -Message 'Wybierz hasło do nowej lokalnej bazy'
+$env:POSTGRES_DB = 'eduevent'
+$env:POSTGRES_USER = $dbCredential.UserName
+$env:POSTGRES_PASSWORD = $dbCredential.GetNetworkCredential().Password
+docker run --name eduevent-pg-dev -d -p 127.0.0.1:55432:5432 -e POSTGRES_DB -e POSTGRES_USER -e POSTGRES_PASSWORD postgres:17
+docker exec eduevent-pg-dev pg_isready -U $env:POSTGRES_USER -d $env:POSTGRES_DB
+$env:DB_URL = 'jdbc:postgresql://127.0.0.1:55432/eduevent'
+$env:DB_USERNAME = $env:POSTGRES_USER
+$env:DB_PASSWORD = $env:POSTGRES_PASSWORD
+```
+
+Po uzyskaniu `accepting connections` uruchom `.\mvnw.cmd spring-boot:run` (Linux/macOS: `./mvnw spring-boot:run`). Domyślny port HTTP to 8080. Przy kolejnym uruchomieniu zatrzymanego kontenera wystarczy `docker start eduevent-pg-dev` i ustawienie zmiennych aplikacji w bieżącej powłoce.
+
+Przy starcie Flyway uruchamia [migrację V1](src/main/resources/db/migration/V1__create_users_and_sessions.sql). Konto bazy używane do pierwszego uruchomienia musi móc utworzyć tabele w docelowym schemacie. Hibernate sprawdza ich zgodność z encjami w trybie `ddl-auto=validate`. Przed włączeniem modułu do wspólnej bazy trzeba uzgodnić numer migracji i nazwy tabel.
+
+## Testowanie i pakowanie
+
+| Polecenie (Windows) | Wynik |
+|---|---|
+| `.\mvnw.cmd test` | Testy domeny, serwisów, parsera Bearer, DTO i zgodności OpenAPI. Działają bez bazy i Dockera. |
+| `.\mvnw.cmd clean verify` | Pełna kompilacja, testy, plik JAR i integracja z PostgreSQL, psql i HTTP. Wymaga działającego Dockera. |
+| `java -jar target/eduevent-0.1.0-SNAPSHOT.jar` | Start zbudowanej aplikacji z konfiguracją `DB_*`. |
+
+Na Linux/macOS użyj `./mvnw`. Testcontainers wybiera lokalny port i podstawia dane własnej bazy. Szczegóły wyników są w `target/surefire-reports` i `target/failsafe-reports`. Wyniki etapów i commity zapisano w [dzienniku postępu](docs/IMPLEMENTATION_PROGRESS.md), a wymagania, decyzje względem UML oraz ograniczenia w [notatkach implementacyjnych](module1-implementation-notes.md).
+
+## Pierwszy administrator
+
+1. Zarejestruj konto przeznaczone dla operatora przez `POST /api/v1/auth/register`. Nowe konto otrzyma rolę `PARTICIPANT`.
+2. Potwierdź właściciela konta oraz jego UUID, login i e-mail. Użyj kanonicznych wartości z odpowiedzi. Samo podanie adresu przy rejestracji nie potwierdza własności skrzynki.
+3. Operator bazy uruchamia z katalogu repozytorium [skrypt psql](scripts/grant-first-admin.sql). Przykład dla lokalnej bazy z poprzedniej sekcji wymaga klienta `psql` na PATH. Ustaw parametry środowiska klienta odpowiednio do własnej bazy.
+
+```powershell
+$accountId = Read-Host 'Potwierdzony UUID konta'
+$accountLogin = Read-Host 'Potwierdzony login'
+$accountEmail = Read-Host 'Potwierdzony e-mail'
+psql -X -h 127.0.0.1 -p 55432 -U $env:DB_USERNAME -d eduevent -v "account_id=$accountId" -v "account_login=$accountLogin" -v "account_email=$accountEmail" -f scripts/grant-first-admin.sql
+```
+
+Skrypt nadaje rolę w jednej transakcji po dopasowaniu wszystkich trzech wartości do uczestnika i sprawdzeniu, że w bazie nie ma administratora. Przy braku dopasowania `psql` kończy się błędem i wycofuje transakcję. Kolejne nadania ról wykonuje zalogowany administrator przez REST lub `IUserProfile`.
+
 ## REST
 
 Dokument [OpenAPI](src/main/resources/static/openapi/module-1.yaml) jest dostępny również pod `GET /openapi/module-1.yaml` w uruchomionej aplikacji. Zawiera schematy JSON, wymagane pola, statusy i przykłady żądań. Ścieżki w tabeli są względne wobec `/api/v1`.

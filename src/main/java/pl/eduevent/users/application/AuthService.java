@@ -94,7 +94,10 @@ public class AuthService implements IAuth {
 
     User currentUser(UUID sessionId) {
         UUID userId = activeSession(sessionId).getUserId();
-        return users.findById(userId).orElseThrow(InvalidSessionException::new);
+        User user = users.findById(userId).orElseThrow(InvalidSessionException::new);
+        // Under READ COMMITTED, a revocation can commit between the session and role reads.
+        activeSession(sessionId);
+        return user;
     }
 
     User ownerForWrite(UUID sessionId) {

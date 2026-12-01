@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.utility.MountableFile;
 import pl.eduevent.users.PostgresIntegrationTest;
 import pl.eduevent.users.api.AccessDeniedException;
 import pl.eduevent.users.api.AdminUserDto;
@@ -67,6 +69,33 @@ class AccountServiceIT extends PostgresIntegrationTest {
         assertThatThrownBy(() -> profiles.getAllUsers(memberSession)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> profiles.changeUserRole(memberSession, UUID.randomUUID(), Role.ADMIN))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void operatorScriptRequiresMatchingAccountAndCanOnlyGrantTheFirstAdmin() throws Exception {
+        UserProfileDto operator = register("operator");
+        UserProfileDto member = register("member");
+        UUID operatorSession = auth.login(operator.login(), OLD_PASSWORD).sessionId();
+        UUID memberSession = auth.login(member.login(), OLD_PASSWORD).sessionId();
+        String script = "/tmp/grant-first-admin.sql";
+        Path source = Path.of("scripts", "grant-first-admin.sql").toAbsolutePath();
+        DATABASE.copyFileToContainer(MountableFile.forHostPath(source.toString()), script);
+
+        assertThat(grantFirstAdmin(script, operator, member.email())).isNotZero();
+        assertThat(auth.validateSession(operatorSession).role()).isEqualTo(Role.PARTICIPANT);
+        assertThat(grantFirstAdmin(script, operator, operator.email())).isZero();
+        assertThat(auth.validateSession(operatorSession).role()).isEqualTo(Role.ADMIN);
+        assertThat(grantFirstAdmin(script, operator, operator.email())).isNotZero();
+        assertThat(grantFirstAdmin(script, member, member.email())).isNotZero();
+        assertThat(auth.validateSession(memberSession).role()).isEqualTo(Role.PARTICIPANT);
+        assertThat(sql.queryForObject("select count(*) from users where role = 'ADMIN'", Integer.class)).isOne();
+    }
+
+    private int grantFirstAdmin(String script, UserProfileDto account, String confirmedEmail) throws Exception {
+        return DATABASE.execInContainer("psql", "-X", "--no-password", "--username", DATABASE.getUsername(),
+                "--dbname", DATABASE.getDatabaseName(), "-v", "account_id=" + account.id(),
+                "-v", "account_login=" + account.login(), "-v", "account_email=" + confirmedEmail,
+                "-f", script).getExitCode();
     }
 
     @Test

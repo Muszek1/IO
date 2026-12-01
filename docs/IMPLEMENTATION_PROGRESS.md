@@ -1,15 +1,17 @@
 # Postęp implementacji Modułu 1 EduEvent
 
-Gałąź robocza `Modul1`. Punktem wyjścia był commit `36e4fe3`, dokumentacja projektu i brak kodu backendu. Repozytorium nie zawierało instrukcji `AGENTS.md`. Szczegółowe wymagania znajdują się w `docs/MODULE_1_SPEC.md`.
+**Stan końcowy: ukończono etapy 1–6.** Wszystkie wymagania WF-01–WF-07 i WNF-01–WNF-02 mają implementację i testy. Do wykonania poza tym zadaniem pozostaje podłączenie docelowej bazy i integracja ze wspólnym monolitem.
 
-| Etap | Stan przy wznowieniu | Weryfikacja i historia |
+Gałąź robocza `Modul1`. Punktem wyjścia był commit `36e4fe3`, dokumentacja projektu i brak kodu backendu. Repozytorium nie zawierało instrukcji `AGENTS.md`. Szczegółowe wymagania znajdują się w lokalnym `docs/MODULE_1_SPEC.md`.
+
+| Etap | Stan | Weryfikacja i historia |
 |---|---|---|
 | 1. Rozpoznanie | Ukończony | Przejrzano UML modułu, architekturę i opis projektu. Brak bazowego buildu i testów. |
 | 2. Model i kontrakty | Ukończony | `c66c3de` — `Add user domain model and module contracts`. Maven verify, 32 testy zaliczone. |
 | 3. Persystencja | Ukończony | `230b523` — `Implement PostgreSQL persistence adapters and migration`. Maven verify, 34 testy jednostkowe i 7 integracyjnych zaliczonych na PostgreSQL 17.11. |
-| 4. Uwierzytelnianie i konta | Serwisy, konfiguracja i testy w indeksie Git | Poprzednie verify zaliczyło 56 testów jednostkowych i 11 integracyjnych. Limit narzędzia przerwał próbę zapisu commita. Przy wznowieniu uruchomiono ponownie clean verify. |
-| 5. Integracja i REST | Częściowo wykonany | Działają beany IAuth i IUserProfile oraz ich testy. Do wykonania adapter HTTP, konfiguracja Spring Security dla tras modułu, OpenAPI, testy REST i przykłady integracji. |
-| 6. Weryfikacja i dokumentacja | Do wykonania | Potrzebne README, notatki implementacyjne, przegląd zmian i końcowy clean verify. |
+| 4. Uwierzytelnianie i konta | Ukończony | `2e34a04` — `Implement authentication and account management`. Powtórne clean verify przy wznowieniu, 56 testów Surefire i 11 integracyjnych zaliczonych. |
+| 5. Integracja i REST | Ukończony | `32b5240` — `Expose account REST endpoints and document module interfaces`. Verify, 67 testów Surefire i 16 integracyjnych zaliczonych. Testowano dziewięć operacji REST i zgodność OpenAPI z mapowaniem Spring MVC. |
+| 6. Weryfikacja i dokumentacja | Ukończony | `Finalize account verification and operator documentation` (commit wprowadzający skrypt pierwszego administratora). Clean verify, 68 testów Surefire i 18 integracyjnych zaliczonych. |
 
 ## Decyzje i ograniczenia
 
@@ -19,12 +21,13 @@ Gałąź robocza `Modul1`. Punktem wyjścia był commit `36e4fe3`, dokumentacja 
 - Transakcje zmiany hasła i logowania synchronizuje blokada wiersza konta. Testy obejmują wyścig ze starym hasłem i wycofanie zmiany po błędzie zapisu sesji.
 - Do uzgodnienia z architektami pozostają nazwy tabel i numeracja migracji we wspólnym schemacie, transport i czas sesji oraz granice dostępu do wewnętrznego katalogu nazw i kontaktów.
 
-## Wznowienie
+## Przerwa w pracy i ustalenia końcowe
 
-Powtórne `mvnw.cmd clean verify` po przerwaniu sesji zakończyło się BUILD SUCCESS. Etap 4 przeszedł 56 testów jednostkowych i 11 integracyjnych, bez błędów i pominięć. Następny etap obejmuje adapter REST i OpenAPI.
+- Limit wykorzystania przerwał próbę commita etapu 4 po pomyślnym buildzie. W indeksie znajdowało się osiem plików. Po wznowieniu odczytano dokumentację i oba diffy, sprawdzono historię oraz ponownie wykonano clean verify przed zapisaniem etapu. Git nie miał ustawionego autora, więc commity podpisano jako Codex jednorazową konfiguracją polecenia.
+- W etapie 5 test OpenAPI porównał trasy i kody sukcesu z kontrolerami. W teście dokumentacji wyłączono generowanie zbędnego hasła deweloperskiego przez konfigurację wycinka MVC.
+- W etapie 6 uzupełniono ponowne sprawdzenie ważności sesji po odczycie roli przy operacjach odczytu. Test regresji odtwarza unieważnienie sesji między dwoma odczytami. Test operatorski wykonał dostarczony skrypt w psql, obejmując błędne dopasowanie i próbę kolejnego nadania. Test z osadzonym Tomcatem pobrał OpenAPI przez lokalny port HTTP i sprawdził odpowiedź 401 dla profilu.
+- Ostatnie `.\mvnw.cmd clean verify` na JDK 21.0.2 zakończyło się BUILD SUCCESS. Łącznie 86 testów, 0 niepowodzeń, 0 błędów i 0 pominięć. Raporty JUnit znajdują się w `target/surefire-reports` i `target/failsafe-reports`. Polecenie `git log -1 --diff-filter=A --format="%h %s" -- scripts/grant-first-admin.sql` podaje hash i komunikat końcowego commita.
 
-Etap 4 zapisano jako `2e34a04` — `Implement authentication and account management`. Trwa etap 5. W README powstają przykłady integracji Java, równolegle powstają kontrolery i testy HTTP.
+## Uruchomienie po przejęciu projektu
 
-Etap 5 przeszedł `mvnw.cmd verify`: 67 testów Surefire oraz 16 integracyjnych Failsafe, wszystkie zaliczone. Pięć scenariuszy HTTP obejmuje dziewięć operacji, w tym odmowy, wylogowanie i zmianę bieżącej roli. Test OpenAPI porównał mapowania i kody sukcesu z kontrolerami. W teście dokumentacji wyłączono generowanie zbędnego hasła deweloperskiego przez automatyczną konfigurację wycinka MVC.
-
-Sprawdzić historię i indeks Git, następnie na JDK 21 z działającym Dockerem uruchomić `./mvnw clean verify` (Windows: `.\mvnw.cmd clean verify`). Raporty JUnit znajdują się w `target/surefire-reports` i `target/failsafe-reports`. Weryfikacja testów integracyjnych wymaga dostępu do silnika Dockera.
+Wymagania, konfiguracja env, migracja, procedura pierwszego administratora i przykłady klientów są w [README](../README.md). [Notatki implementacyjne](../module1-implementation-notes.md) wiążą wymagania z kodem i testami oraz opisują otwarte uzgodnienia z architektami. Weryfikacja całego modułu wymaga JDK 21 i działającego Dockera.

@@ -11,6 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,13 +26,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import pl.eduevent.users.PostgresIntegrationTest;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "server.address=127.0.0.1")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class AccountHttpIT extends PostgresIntegrationTest {
     private static final String REGISTER = "/api/v1/auth/register";
@@ -43,10 +49,29 @@ class AccountHttpIT extends PostgresIntegrationTest {
     @Autowired private MockMvc http;
     @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate sql;
+    @LocalServerPort private int port;
 
     @BeforeEach
     void clearIsolatedDatabase() {
         sql.execute("truncate table user_sessions, users");
+    }
+
+    @Test
+    void embeddedServerPublishesOpenApiAndChallengesProfileRequests() throws Exception {
+        URI base = URI.create("http://127.0.0.1:" + port);
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            var specification = client.send(HttpRequest.newBuilder(base.resolve("/openapi/module-1.yaml")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(specification.statusCode()).isEqualTo(200);
+            assertThat(specification.body()).startsWith("openapi: 3.1.0").contains("/api/v1/auth/register:");
+
+            var response = client.send(HttpRequest.newBuilder(base.resolve(ME)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(401);
+            assertThat(response.headers().firstValue("WWW-Authenticate")).contains("Bearer");
+            assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+            assertThat(json.readTree(response.body()).get("status").asInt()).isEqualTo(401);
+        }
     }
 
     @Test
