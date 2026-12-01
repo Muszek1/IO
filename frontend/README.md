@@ -1,21 +1,21 @@
-# EduEvent — frontend Modułu 1
+# EduEvent — frontend
 
-Interfejs React + Vite dla kont, sesji i ról. Korzysta wyłącznie z REST API Modułu 1 (`/api/v1`) opisanego w [przewodniku integracyjnym](../docs/MODULE_1_INTEGRATION_GUIDE.md) i [kontrakcie OpenAPI](../src/main/resources/static/openapi/module-1.yaml). Wygląd odwzorowuje frontend referencyjny `IO-main/frontend` (Moduł 2).
+Interfejs React + Vite obsługuje konta, sesje i role w Module 1 oraz panel wydarzeń w Module 2. Żądania do obu modułów korzystają ze wspólnej sesji. [API i integracja](../README.md#api-i-integracja)
 
 ## Wymagania
 
 - Node.js 20 lub nowszy (zweryfikowano na Node 26 / npm 11).
-- Uruchomiony backend Modułu 1 — zobacz [Szybki start](../README.md#uruchomienie-lokalne).
+- Uruchomiony backend EduEvent. [Szybki start](../README.md#uruchomienie-lokalne)
 
 ## Uruchomienie
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Aplikacja działa pod `http://localhost:5173`. Backend nie ma konfiguracji CORS, dlatego serwer Vite przekazuje żądania `/api` do backendu (proxy tego samego origin). Domyślny adres backendu to `http://localhost:8080`. Inny ustawisz zmienną `BACKEND_URL`:
+Aplikacja działa pod `http://localhost:5173`. Serwer Vite przekazuje żądania `/api` do backendu. Domyślny adres backendu to `http://localhost:8080`. Inny ustawisz zmienną `BACKEND_URL`.
 
 ```bash
 BACKEND_URL=http://localhost:8081 npm run dev
@@ -28,9 +28,9 @@ PowerShell: `$env:BACKEND_URL = 'http://localhost:8081'; npm run dev`.
 | `npm run dev` | Serwer deweloperski z proxy `/api` |
 | `npm run build` | Build produkcyjny do `dist/` |
 | `npm run preview` | Podgląd buildu z tym samym proxy |
-| `npm test` | Testy reguł walidacji (`node --test`, bez dodatkowych zależności) |
+| `npm test` | Testy reguł walidacji i klienta API wydarzeń (`node --test`) |
 
-Build z `dist/` wymaga serwowania pod tym samym origin co `/api/v1` (proxy lub gateway). Przy innym originie backend musi najpierw dostać politykę CORS — patrz przewodnik, sekcja 3.
+Build z `dist/` serwuj pod tym samym origin co `/api`, np. przez reverse proxy.
 
 ## Widoki
 
@@ -40,6 +40,7 @@ Build z `dist/` wymaga serwowania pod tym samym origin co `/api/v1` (proxy lub g
 | `#/login` | Gość | Logowanie |
 | `#/profile` | Zalogowany | Profil, edycja danych, zmiana loginu i hasła |
 | `#/admin` | Rola `ADMIN` | Lista kont, filtrowanie, zmiana ról |
+| `#/events` | Rola `ORGANIZER` lub `ADMIN` | Lista własnych wydarzeń, tworzenie, edycja, publikacja, archiwizacja i usuwanie |
 
 Ukrywanie widoków służy wyłącznie interfejsowi — o dostępie decyduje backend.
 
@@ -56,20 +57,19 @@ Ukrywanie widoków służy wyłącznie interfejsowi — o dostępie decyduje bac
 
 ```text
 src/
-├── api/          klient REST (accountsApi.js) i reguły walidacji odwzorowane z UserValidation.java
+├── api/          klienci REST kont i wydarzeń oraz reguły walidacji kont
 ├── auth/         AuthProvider (stan sesji) i routing na hashu
 ├── components/   pola formularza, okno modalne, znacznik roli
-├── pages/        rejestracja, logowanie, profil, panel administratora
+├── pages/        rejestracja, logowanie, profil, panel administratora i panel wydarzeń
 ├── styles.css    niezmieniona kopia IO-main/frontend/src/styles.css
 └── accounts.css  klasy dodane dla widoków Modułu 1
 ```
 
 ## Pierwszy administrator
 
-Zarejestruj konto operatora i potwierdź jego tożsamość. Operator bazy może nadać rolę pierwszemu kontu `ADMIN` przez [skrypt SQL](../scripts/grant-first-admin.sql). Skrypt wymaga UUID, loginu i e-maila aktywnego konta `PARTICIPANT` oraz braku administratora w bazie. Dla kontenera z instrukcji szybkiego startu wykonaj poniższe polecenie z katalogu głównego repozytorium.
+Zarejestruj konto operatora i potwierdź jego tożsamość. Operator bazy może nadać rolę pierwszemu kontu `ADMIN` przez [skrypt SQL](../scripts/grant-first-admin.sql). Skrypt wymaga UUID, loginu i e-maila aktywnego konta `PARTICIPANT` oraz braku administratora w bazie. Z katalogu głównego repozytorium uruchom poniższe polecenie dla domyślnej bazy Compose. Zastąp wartości `UUID_KONTA`, `LOGIN_KONTA` i `EMAIL_KONTA` danymi konta. Jeśli zmieniono `POSTGRES_USER` lub `POSTGRES_DB`, podaj własne wartości po `-U` i `-d`.
 
 ```bash
-docker exec -i eduevent-pg-dev psql -X -U eduevent_dev -d eduevent \
-  -v account_id=<UUID> -v account_login=<login> -v account_email=<email> \
-  -f - < scripts/grant-first-admin.sql
+docker compose cp scripts/grant-first-admin.sql postgres:/tmp/grant-first-admin.sql
+docker compose exec -T postgres psql -X -U eduevent -d eduevent -v "account_id=UUID_KONTA" -v "account_login=LOGIN_KONTA" -v "account_email=EMAIL_KONTA" -f /tmp/grant-first-admin.sql
 ```
