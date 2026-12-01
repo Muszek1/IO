@@ -1,46 +1,93 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import RoleBadge from '../components/RoleBadge.jsx';
+import { ChangeLoginModal, ChangePasswordModal, EditProfileModal } from './AccountModals.jsx';
 
 const dateFormat = new Intl.DateTimeFormat('pl-PL', {
   dateStyle: 'long',
   timeStyle: 'short'
 });
 
+const MODALS = {
+  profile: EditProfileModal,
+  login: ChangeLoginModal,
+  password: ChangePasswordModal
+};
+
 export default function ProfilePage() {
   const { profile, session } = useAuth();
+  const [openModal, setOpenModal] = useState(null);
+  const [feedback, setFeedback] = useState('');
+
+  useEffect(() => {
+    if (!feedback) return undefined;
+    const timer = setTimeout(() => setFeedback(''), 4000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
+  const ActiveModal = MODALS[openModal];
 
   return (
-    <section className="panel">
-      <div className="panel-header">
-        <div className="details-title-wrap">
-          <h2 className="event-title">
-            {profile.firstName} {profile.lastName}
-          </h2>
-          <RoleBadge role={profile.role} />
+    <>
+      {feedback && (
+        <div className="alert alert-success" role="status">
+          {feedback}
         </div>
-      </div>
+      )}
 
-      <div className="details-grid">
-        <div>
-          <span className="detail-label">Login</span>
-          <p className="detail-value">{profile.login}</p>
+      <section className="panel">
+        <div className="panel-header">
+          <div className="details-title-wrap">
+            <h2 className="event-title">
+              {profile.firstName} {profile.lastName}
+            </h2>
+            <RoleBadge role={profile.role} />
+          </div>
         </div>
-        <div>
-          <span className="detail-label">Adres e-mail</span>
-          <p className="detail-value">{profile.email}</p>
+
+        <div className="details-grid">
+          <div>
+            <span className="detail-label">Login</span>
+            <p className="detail-value">{profile.login}</p>
+          </div>
+          <div>
+            <span className="detail-label">Adres e-mail</span>
+            <p className="detail-value">{profile.email}</p>
+          </div>
+          <div>
+            <span className="detail-label">Sesja ważna do</span>
+            <p className="detail-value">
+              {dateFormat.format(new Date(session.expiresAt))}
+            </p>
+          </div>
+          <div>
+            <span className="detail-label">ID konta</span>
+            <p className="detail-value detail-mono">{profile.id}</p>
+          </div>
         </div>
-        <div>
-          <span className="detail-label">Sesja ważna do</span>
-          <p className="detail-value">
-            {dateFormat.format(new Date(session.expiresAt))}
-          </p>
+
+        <div className="event-actions">
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => setOpenModal('profile')}>
+            Edytuj dane
+          </button>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => setOpenModal('login')}>
+            Zmień login
+          </button>
+          <button type="button" className="btn btn-sm btn-warning" onClick={() => setOpenModal('password')}>
+            Zmień hasło
+          </button>
         </div>
-        <div>
-          <span className="detail-label">ID konta</span>
-          <p className="detail-value detail-mono">{profile.id}</p>
-        </div>
-      </div>
-    </section>
+      </section>
+
+      {ActiveModal && (
+        <ActiveModal
+          onClose={() => setOpenModal(null)}
+          onSaved={(message) => {
+            setOpenModal(null);
+            setFeedback(message);
+          }}
+        />
+      )}
+    </>
   );
 }

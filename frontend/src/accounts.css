@@ -20,11 +20,8 @@
   margin-right: auto;
 }
 
-/* .modal-footer w formularzu referencyjnym jest wewnątrz .modal-body */
-.auth-card .modal-footer,
-.panel .modal-footer {
-  margin: 4px -22px -20px;
-  border-radius: 0 0 14px 14px;
+.modal-narrow {
+  max-width: 560px;
 }
 
 a.btn,

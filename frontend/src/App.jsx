@@ -19,7 +19,6 @@ function Shell() {
   const route = useHashRoute();
   const [logoutError, setLogoutError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
-  const [registeredLogin, setRegisteredLogin] = useState('');
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -37,10 +36,10 @@ function Shell() {
   };
 
   const handleRegistered = (profile) => {
-    setRegisteredLogin(profile.login);
     auth.setNotice({
       type: 'success',
-      text: `Utworzono konto „${profile.login}”. Zaloguj się, aby kontynuować.`
+      text: `Utworzono konto „${profile.login}”. Zaloguj się, aby kontynuować.`,
+      login: profile.login
     });
     navigate('login');
   };
@@ -115,7 +114,7 @@ function Shell() {
           (route === 'register' ? (
             <RegisterPage onRegistered={handleRegistered} />
           ) : (
-            <LoginPage key={registeredLogin} initialLogin={registeredLogin} />
+            <LoginPage />
           ))}
 
         {auth.status === 'authenticated' && (
