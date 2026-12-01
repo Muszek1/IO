@@ -23,4 +23,8 @@ Gałąź robocza `Modul1`. Punktem wyjścia był commit `36e4fe3`, dokumentacja 
 
 Powtórne `mvnw.cmd clean verify` po przerwaniu sesji zakończyło się BUILD SUCCESS. Etap 4 przeszedł 56 testów jednostkowych i 11 integracyjnych, bez błędów i pominięć. Następny etap obejmuje adapter REST i OpenAPI.
 
+Etap 4 zapisano jako `2e34a04` — `Implement authentication and account management`. Trwa etap 5. W README powstają przykłady integracji Java, równolegle powstają kontrolery i testy HTTP.
+
+Etap 5 przeszedł `mvnw.cmd verify`: 67 testów Surefire oraz 16 integracyjnych Failsafe, wszystkie zaliczone. Pięć scenariuszy HTTP obejmuje dziewięć operacji, w tym odmowy, wylogowanie i zmianę bieżącej roli. Test OpenAPI porównał mapowania i kody sukcesu z kontrolerami. W teście dokumentacji wyłączono generowanie zbędnego hasła deweloperskiego przez automatyczną konfigurację wycinka MVC.
+
 Sprawdzić historię i indeks Git, następnie na JDK 21 z działającym Dockerem uruchomić `./mvnw clean verify` (Windows: `.\mvnw.cmd clean verify`). Raporty JUnit znajdują się w `target/surefire-reports` i `target/failsafe-reports`. Weryfikacja testów integracyjnych wymaga dostępu do silnika Dockera.

@@ -1,0 +1,231 @@
+package pl.eduevent.users.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import pl.eduevent.users.PostgresIntegrationTest;
+
+@SpringBootTest
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+class AccountHttpIT extends PostgresIntegrationTest {
+    private static final String REGISTER = "/api/v1/auth/register";
+    private static final String LOGIN = "/api/v1/auth/login";
+    private static final String LOGOUT = "/api/v1/auth/logout";
+    private static final String ME = "/api/v1/users/me";
+    private static final String ADMIN_USERS = "/api/v1/admin/users";
+    private static final String ROLE = ADMIN_USERS + "/{id}/role";
+    private static final String PASSWORD = "Hasło konta testowego";
+    private static final String NEW_PASSWORD = "Zmienione hasło testowe";
+
+    @Autowired private MockMvc http;
+    @Autowired private ObjectMapper json;
+    @Autowired private JdbcTemplate sql;
+
+    @BeforeEach
+    void clearIsolatedDatabase() {
+        sql.execute("truncate table user_sessions, users");
+    }
+
+    @Test
+    void publicRegistrationCreatesOnlyParticipantAndInvalidLoginsLeaveNoSession() throws Exception {
+        Map<String, Object> input = registration("anna");
+        input.put("role", "ADMIN");
+        send(post(REGISTER), input).andExpect(status().isBadRequest());
+        input.remove("role");
+        input.put("id", UUID.randomUUID().toString());
+        send(post(REGISTER), input).andExpect(status().isBadRequest());
+        input.remove("id");
+        input.put("email", "błędny adres");
+        send(post(REGISTER), input).andExpect(status().isBadRequest());
+        http.perform(post(REGISTER).contentType(APPLICATION_JSON).content("{")).andExpect(status().isBadRequest());
+        assertThat(count("select count(*) from users")).isZero();
+
+        JsonNode profile = register("anna");
+        assertFields(profile, "id", "login", "firstName", "lastName", "email", "role");
+        assertThat(profile.path("role").asText()).isEqualTo("PARTICIPANT");
+        send(post(REGISTER), registration("anna")).andExpect(status().isConflict());
+        input = registration("maria");
+        input.put("email", " ANNA@EXAMPLE.PL ");
+        send(post(REGISTER), input).andExpect(status().isConflict());
+        assertThat(count("select count(*) from users")).isOne();
+
+        JsonNode unknownLogin = read(login("maria", PASSWORD).andExpect(status().isUnauthorized()));
+        JsonNode wrongPassword = read(login("anna", NEW_PASSWORD).andExpect(status().isUnauthorized()));
+        assertThat(unknownLogin.path("detail")).isEqualTo(wrongPassword.path("detail"));
+        assertThat(wrongPassword.toString()).doesNotContain(NEW_PASSWORD);
+        assertThat(count("select count(*) from user_sessions")).isZero();
+    }
+
+    @Test
+    void editsAreScopedToSessionOwnerAndLogoutRevokesPresentedToken() throws Exception {
+        String ownerId = register("anna").get("id").asText();
+        String otherId = register("maria").get("id").asText();
+        String owner = bearer("anna");
+        String other = bearer("maria");
+        http.perform(get(ME).header(AUTHORIZATION, owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(ownerId));
+        http.perform(get("/api/v1/users/{id}", otherId).header(AUTHORIZATION, owner))
+                .andExpect(status().isNotFound());
+        http.perform(get("/api/v1/users/{id}/contact", otherId).header(AUTHORIZATION, owner))
+                .andExpect(status().isNotFound());
+
+        Map<String, Object> edit = new HashMap<>(Map.of("firstName", "Łucja", "lastName", "Żuk", "email", "L@UW.PL"));
+        edit.put("userId", otherId);
+        send(patch(ME).header(AUTHORIZATION, owner), edit).andExpect(status().isBadRequest());
+        edit.remove("userId");
+        edit.put("email", "maria@example.pl");
+        send(patch(ME).header(AUTHORIZATION, owner), edit).andExpect(status().isConflict());
+        edit.put("email", " L@UW.PL ");
+        send(patch(ME).header(AUTHORIZATION, owner), edit).andExpect(status().isNoContent());
+        send(patch(ME + "/login").header(AUTHORIZATION, owner), Map.of("newLogin", "maria"))
+                .andExpect(status().isConflict());
+        send(patch(ME + "/login").header(AUTHORIZATION, owner), Map.of("newLogin", " LUCJA "))
+                .andExpect(status().isNoContent());
+        http.perform(get(ME).header(AUTHORIZATION, owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ownerId)).andExpect(jsonPath("$.login").value("lucja"))
+                .andExpect(jsonPath("$.email").value("l@uw.pl")).andExpect(jsonPath("$.firstName").value("Łucja"));
+        login("anna", PASSWORD).andExpect(status().isUnauthorized());
+        login("lucja", PASSWORD).andExpect(status().isOk());
+
+        http.perform(post(LOGOUT).header(AUTHORIZATION, owner)).andExpect(status().isNoContent());
+        http.perform(get(ME).header(AUTHORIZATION, owner)).andExpect(status().isUnauthorized());
+        http.perform(get(ME).header(AUTHORIZATION, other)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(otherId)).andExpect(jsonPath("$.email").value("maria@example.pl"));
+    }
+
+    @Test
+    void passwordRotationChecksOldPasswordAndRevokesEveryOwnerSession() throws Exception {
+        register("anna");
+        String first = bearer("anna");
+        String second = bearer("anna");
+        Map<String, String> wrong = Map.of("oldPassword", "inne hasło", "newPassword", NEW_PASSWORD);
+        JsonNode problem = read(send(patch(ME + "/password").header(AUTHORIZATION, first), wrong)
+                .andExpect(status().isUnauthorized()));
+        assertThat(problem.toString()).doesNotContain(wrong.get("oldPassword"), NEW_PASSWORD, first.substring(7));
+        send(patch(ME + "/password").header(AUTHORIZATION, first), Map.of("oldPassword", PASSWORD, "newPassword", "x"))
+                .andExpect(status().isBadRequest());
+        http.perform(get(ME).header(AUTHORIZATION, second)).andExpect(status().isOk());
+
+        send(patch(ME + "/password").header(AUTHORIZATION, first), Map.of("oldPassword", PASSWORD, "newPassword", NEW_PASSWORD))
+                .andExpect(status().isNoContent());
+        http.perform(get(ME).header(AUTHORIZATION, first)).andExpect(status().isUnauthorized());
+        http.perform(get(ME).header(AUTHORIZATION, second)).andExpect(status().isUnauthorized());
+        login("anna", PASSWORD).andExpect(status().isUnauthorized());
+        login("anna", NEW_PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void adminChangesTakeEffectOnExistingSessionsAndNumericRolesAreRejected() throws Exception {
+        UUID operator = UUID.fromString(register("operator").get("id").asText());
+        String member = register("anna").get("id").asText();
+        sql.update("update users set role = 'ADMIN' where id = ?", operator);
+        String admin = bearer("operator");
+        String user = bearer("anna");
+        for (String limitedRole : List.of("PARTICIPANT", "ORGANIZER")) {
+            changeRole(admin, member, limitedRole).andExpect(status().isNoContent());
+            http.perform(get(ME).header(AUTHORIZATION, user)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.role").value(limitedRole));
+            http.perform(get(ADMIN_USERS).header(AUTHORIZATION, user)).andExpect(status().isForbidden());
+            changeRole(user, UUID.randomUUID().toString(), "ADMIN").andExpect(status().isForbidden());
+        }
+        changeRole(admin, member, 0).andExpect(status().isBadRequest());
+        changeRole(admin, member, "INVALID").andExpect(status().isBadRequest());
+        changeRole(admin, "invalid-uuid", "ADMIN").andExpect(status().isBadRequest());
+        changeRole(admin, UUID.randomUUID().toString(), "ADMIN").andExpect(status().isNotFound());
+        changeRole(admin, member, "ADMIN").andExpect(status().isNoContent());
+        JsonNode list = read(http.perform(get(ADMIN_USERS).header(AUTHORIZATION, user)).andExpect(status().isOk()));
+        assertThat(list.size()).isEqualTo(2);
+        for (JsonNode account : list) {
+            assertFields(account, "id", "login", "firstName", "lastName", "email", "role");
+        }
+        changeRole(admin, member, "ORGANIZER").andExpect(status().isNoContent());
+        http.perform(get(ADMIN_USERS).header(AUTHORIZATION, user)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void guestsCannotUseAnyProtectedOperationAndOnlyAnActiveBearerAuthenticates() throws Exception {
+        UUID id = UUID.fromString(register("anna").get("id").asText());
+        for (MockHttpServletRequestBuilder request : List.of(post(LOGOUT), get(ME), patch(ME),
+                patch(ME + "/login"), patch(ME + "/password"), get(ADMIN_USERS), patch(ROLE, id))) {
+            http.perform(request).andExpect(status().isUnauthorized());
+        }
+        JsonNode session = read(login("anna", PASSWORD).andExpect(status().isOk())
+                .andExpect(cookie().doesNotExist("JSESSIONID")));
+        assertFields(session, "sessionId", "expiresAt");
+        String token = session.get("sessionId").asText();
+        String bearer = "Bearer " + token;
+        http.perform(get(ME).cookie(new Cookie("JSESSIONID", token))).andExpect(status().isUnauthorized());
+        http.perform(get(ME).param("sessionId", token)).andExpect(status().isUnauthorized());
+        http.perform(get(ME).header(AUTHORIZATION, "Basic " + token)).andExpect(status().isUnauthorized());
+        http.perform(get(ME).header(AUTHORIZATION, "Bearer 1-1-1-1-1")).andExpect(status().isUnauthorized());
+        http.perform(get(ME).header(AUTHORIZATION, bearer, bearer)).andExpect(status().isUnauthorized());
+        http.perform(get(ME).header(AUTHORIZATION, bearer)).andExpect(status().isOk());
+        sql.update("""
+                update user_sessions set created_at = now() - interval '2 hours',
+                expires_at = now() - interval '1 hour' where id = ?
+                """, UUID.fromString(token));
+        http.perform(get(ME).header(AUTHORIZATION, bearer)).andExpect(status().isUnauthorized());
+    }
+
+    private Map<String, Object> registration(String login) {
+        return new HashMap<>(Map.of("login", login, "password", PASSWORD, "firstName", "Anna",
+                "lastName", "Żak", "email", login + "@example.pl"));
+    }
+
+    private JsonNode register(String login) throws Exception {
+        return read(send(post(REGISTER), registration(login)).andExpect(status().isCreated()));
+    }
+
+    private ResultActions login(String login, String password) throws Exception {
+        return send(post(LOGIN), Map.of("login", login, "password", password));
+    }
+
+    private String bearer(String login) throws Exception {
+        return "Bearer " + read(login(login, PASSWORD).andExpect(status().isOk())).get("sessionId").asText();
+    }
+
+    private ResultActions changeRole(String bearer, String id, Object role) throws Exception {
+        return send(patch(ROLE, id).header(AUTHORIZATION, bearer), Map.of("role", role));
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, Map<String, ?> body) throws Exception {
+        return http.perform(request.contentType(APPLICATION_JSON).content(json.writeValueAsBytes(body)));
+    }
+
+    private JsonNode read(ResultActions actions) throws Exception {
+        return json.readTree(actions.andReturn().getResponse().getContentAsByteArray());
+    }
+
+    private int count(String query) {
+        return sql.queryForObject(query, Integer.class);
+    }
+
+    private void assertFields(JsonNode node, String... expected) {
+        List<String> fields = new ArrayList<>();
+        node.fieldNames().forEachRemaining(fields::add);
+        assertThat(fields).containsExactlyInAnyOrder(expected);
+    }
+}
