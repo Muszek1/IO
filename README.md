@@ -2,6 +2,8 @@
 
 Backend zarządzania kontami i sesjami w modularnym monolicie EduEvent. Pakiet `pl.eduevent.users.api` jest punktem wejścia dla zespołów implementujących moduły 2–8.
 
+Kontrakty REST i Java, przykłady React oraz wskazówki dla modułów 2–8 opisuje [przewodnik integracyjny Modułu 1](docs/MODULE_1_INTEGRATION_GUIDE.md).
+
 ## Uruchomienie lokalne
 
 Potrzebujesz JDK 21 (`JAVA_HOME`), Maven Wrapper z repozytorium i dostępnej bazy PostgreSQL. Pierwsze uruchomienie wrappera pobiera Maven 3.9.11 i zależności z Maven Central. Testy integracyjne korzystają z Dockera i obrazu `postgres:17`.
