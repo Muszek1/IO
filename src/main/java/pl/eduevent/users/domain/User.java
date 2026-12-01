@@ -7,6 +7,7 @@ import pl.eduevent.users.api.Role;
 
 public final class User {
     private final UUID id;
+    private final boolean active;
     private String login;
     private String passwordHash;
     private String firstName;
@@ -16,7 +17,13 @@ public final class User {
 
     public User(UUID id, String login, String passwordHash, String firstName, String lastName,
                 String email, Role role) {
+        this(id, login, passwordHash, firstName, lastName, email, role, true);
+    }
+
+    public User(UUID id, String login, String passwordHash, String firstName, String lastName,
+                String email, Role role, boolean active) {
         this.id = Objects.requireNonNull(id);
+        this.active = active;
         changeLogin(login);
         changePassword(passwordHash);
         updateProfile(firstName, lastName, email);
@@ -48,6 +55,7 @@ public final class User {
     }
 
     public UUID getId() { return id; }
+    public boolean isActive() { return active; }
     public String getLogin() { return login; }
     @Transient
     public String getPasswordHash() { return passwordHash; }

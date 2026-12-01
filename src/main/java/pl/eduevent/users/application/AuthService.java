@@ -67,7 +67,7 @@ public class AuthService implements IAuth {
         } catch (InvalidInputException ex) {
             throw new InvalidCredentialsException();
         }
-        Optional<User> account = users.findByLoginForUpdate(canonicalLogin);
+        Optional<User> account = users.findByLoginForUpdate(canonicalLogin).filter(User::isActive);
         boolean matches = hasher.verifyPassword(password, account.map(User::getPasswordHash).orElse(dummyHash));
         if (!matches || account.isEmpty()) {
             throw new InvalidCredentialsException();
@@ -94,7 +94,7 @@ public class AuthService implements IAuth {
 
     User currentUser(UUID sessionId) {
         UUID userId = activeSession(sessionId).getUserId();
-        User user = users.findById(userId).orElseThrow(InvalidSessionException::new);
+        User user = users.findById(userId).filter(User::isActive).orElseThrow(InvalidSessionException::new);
         // Under READ COMMITTED, a revocation can commit between the session and role reads.
         activeSession(sessionId);
         return user;
@@ -106,7 +106,7 @@ public class AuthService implements IAuth {
 
     private LockedAccount lockAccount(UUID sessionId) {
         UUID userId = activeSession(sessionId).getUserId();
-        User owner = users.findByIdForUpdate(userId).orElseThrow(InvalidSessionException::new);
+        User owner = users.findByIdForUpdate(userId).filter(User::isActive).orElseThrow(InvalidSessionException::new);
         // A password change or logout may have committed while this request waited for the owner.
         return new LockedAccount(owner, activeSession(sessionId));
     }

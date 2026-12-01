@@ -48,7 +48,7 @@ class AccountServiceIT extends PostgresIntegrationTest {
 
     @BeforeEach
     void clearIsolatedDatabase() {
-        sql.execute("truncate table user_sessions, users");
+        sql.execute("truncate table user_sessions, users cascade");
     }
 
     @Test
@@ -75,6 +75,7 @@ class AccountServiceIT extends PostgresIntegrationTest {
     void operatorScriptRequiresMatchingAccountAndCanOnlyGrantTheFirstAdmin() throws Exception {
         UserProfileDto operator = register("operator");
         UserProfileDto member = register("member");
+        sql.update("update users set email = upper(email) where id = ?", operator.id());
         UUID operatorSession = auth.login(operator.login(), OLD_PASSWORD).sessionId();
         UUID memberSession = auth.login(member.login(), OLD_PASSWORD).sessionId();
         String script = "/tmp/grant-first-admin.sql";

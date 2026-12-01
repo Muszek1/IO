@@ -11,7 +11,11 @@ import org.springframework.data.repository.query.Param;
 interface JpaUserRepository extends JpaRepository<UserEntity, UUID> {
     Optional<UserEntity> findByLogin(String login);
 
-    Optional<UserEntity> findByEmail(String email);
+    @Query(value = """
+            select u.* from users u
+            where lower(btrim(u.email) collate "C") = :email
+            """, nativeQuery = true)
+    Optional<UserEntity> findByEmail(@Param("email") String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UserEntity u where u.id = :id")

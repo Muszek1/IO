@@ -130,29 +130,21 @@ docker exec eduevent-pg-dev pg_isready -h 127.0.0.1 -U eduevent_dev -d eduevent
 
 Flyway zastosuje migrację przy starcie, a Hibernate zweryfikuje schemat. Domyślny adres API to `http://localhost:8080/api/v1`. Zmienna `SESSION_TTL` jest opcjonalna i domyślnie wynosi `PT24H`. Procedurę nadania pierwszej roli ADMIN opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#pierwszy-administrator).
 
-### Wspólny PostgreSQL z IO-main (Docker Compose)
+### PostgreSQL zgodny z IO (Docker Compose)
 
-Zamiast osobnej bazy z punktów 2–3 można użyć PostgreSQL EduEvent z `IO-main`. Plik [docker-compose.yml](docker-compose.yml) obok `pom.xml` zawiera przeniesioną usługę `postgres` (`postgres:19-alpine`, kontener `eduevent-postgres`, wolumen `eduevent_pgdata`, baza `eduevent`). `name: io` wiąże go z istniejącym projektem Compose, więc obsługuje ten sam kontener i dane co `IO-main`. Usługi `backend` (obraz Modułu 2) i `pgadmin` zostały w `IO-main`.
+Projekt ma ten sam układ katalogów co `IO`. Plik [docker-compose.yml](docker-compose.yml) uruchamia PostgreSQL, opcjonalny backend z lokalnego [Dockerfile](Dockerfile) i opcjonalny pgAdmin. Domyślna konfiguracja korzysta z osobnego projektu Compose i portu PostgreSQL `55432`. Przy pierwszym uruchomieniu wybierz hasło w lokalnym pliku `.env`.
 
 ```bash
-cp .env.example .env          # .env jest w .gitignore; uzupełnij hasło bazy
+cp .env.example .env
 docker compose config --quiet
-docker compose up -d postgres
-set -a; . ./.env; set +a
-./mvnw spring-boot:run
+docker compose --profile app up -d --build
 ```
 
-PowerShell: ustaw zmienne z tabeli poniżej przez `$env:NAZWA = 'wartość'`, jak w punkcie 3, a potem uruchom `.\mvnw.cmd spring-boot:run`.
+W PowerShell użyj `Copy-Item .env.example .env`. Uzupełnij `POSTGRES_PASSWORD` przed wykonaniem poleceń Docker. Jeśli PostgreSQL uruchamiasz przez Compose, a backend przez Maven Wrapper, ustaw na hoście `POSTGRES_PORT=55432`, `POSTGRES_USER`, `POSTGRES_PASSWORD` oraz, w razie potrzeby, `POSTGRES_DB`. Zmienne `DB_URL`, `DB_USERNAME` i `DB_PASSWORD` mają pierwszeństwo. Compose odczytuje `.env` samodzielnie, a proces Maven wymaga zmiennych w swojej powłoce.
 
-| Zmienna w `.env` | Znaczenie |
-|---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Konfiguracja usługi `postgres`, jak w `IO-main/.env.example` |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Połączenie backendu na hoście: `jdbc:postgresql://localhost:${POSTGRES_PORT}/${POSTGRES_DB}`. Backend w tej samej sieci Compose użyłby `jdbc:postgresql://postgres:5432/eduevent`. |
-| `SPRING_FLYWAY_TABLE=flyway_schema_history_accounts` | Osobna historia migracji Modułu 1, bo `flyway_schema_history` zawiera V1/V2 Modułu 2 |
-| `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true`, `SPRING_FLYWAY_BASELINE_VERSION=0` | Pierwszy start na niepustym schemacie: baseline 0, potem `V1` Modułu 1 |
-| `SERVER_PORT=8081` | Port 8080 zajmuje backend Modułu 2. Frontend uruchom z `BACKEND_URL=http://localhost:8081`. |
+Na nowej bazie Flyway wykonuje wspólne migracje `V1`, `V2` i `V3`. Na bazie IO z poprawną historią `V1/V2` wykona wyłącznie `V3`, po zatwierdzeniu wdrożenia. `V3` dodaje login i sesje do istniejącej tabeli `users`, zachowując klucze i dane. Jeśli masz wcześniejszą bazę samodzielnego Modułu 1, ustaw `SPRING_PROFILES_ACTIVE=standalone`, co wykorzysta jej oryginalną migrację. Usuń z lokalnej konfiguracji wcześniejsze wpisy `SPRING_FLYWAY_TABLE`, `SPRING_FLYWAY_BASELINE_ON_MIGRATE` i `SPRING_FLYWAY_BASELINE_VERSION` przy przełączaniu na wspólną historię.
 
-Moduł 1 i Moduł 2 dzielą schemat `public`. Tabelę `users` Modułu 2 zastąpiła tabela Modułu 1 (kopia bazy sprzed zmiany jest poza repozytorium w `../backups/`). Inicjalizator `DevDataInitializer` Modułu 2 wstawia do `users` kolumny ze starego schematu, więc Moduł 2 w profilu dev wymaga `eduevent.dev.seed-default-organizer=false` albo przejścia na konta Modułu 1. `docker compose up` ostrzega o kontenerze `eduevent-backend` jako osieroconym — nie używaj `--remove-orphans`, bo usunie backend Modułu 2.
+Szczegóły wariantów i ograniczenia migracji opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#7-postgresql-i-orm).
 
 ## REST API
 
@@ -187,7 +179,7 @@ Interfejs React + Vite znajduje się w katalogu [`frontend/`](frontend/README.md
 | Testy Surefire bez Dockera | `.\mvnw.cmd test` | `./mvnw test` |
 | Pełny build i testy integracyjne | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
 
-JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzystają z Testcontainers, PostgreSQL oraz Spring MVC. **Ostatnia zweryfikowana kompilacja zaliczyła 86 testów** — 68 w Surefire i 18 w Failsafe, bez błędów i pominięć.
+JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzystają z Testcontainers, PostgreSQL oraz Spring MVC. **Ostatnia weryfikacja zaliczyła 90 testów backendu** — 68 w Surefire i 22 w Failsafe, bez błędów i pominięć.
 
 ## Dokumentacja
 

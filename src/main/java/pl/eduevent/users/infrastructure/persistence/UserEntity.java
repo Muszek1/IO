@@ -15,6 +15,9 @@ public class UserEntity {
     @Id
     UUID id;
 
+    @Column(name = "is_active", nullable = false, insertable = false, updatable = false)
+    boolean active = true;
+
     @Column(nullable = false, length = 64)
     String login;
 

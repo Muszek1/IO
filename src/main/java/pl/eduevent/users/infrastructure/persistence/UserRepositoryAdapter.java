@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
@@ -18,6 +19,8 @@ import pl.eduevent.users.port.UserRepository;
 @Repository
 @Transactional(readOnly = true)
 class UserRepositoryAdapter implements UserRepository {
+    private static final Set<String> ACCOUNT_UNIQUE_KEYS = Set.of(
+            "uq_users_login", "uq_users_email", "users_email_key", "uq_users_email_normalized");
     private final JpaUserRepository rows;
     private final EntityManager entityManager;
 
@@ -35,8 +38,8 @@ class UserRepositoryAdapter implements UserRepository {
         } catch (DataIntegrityViolationException ex) {
             if (ex.getMostSpecificCause() instanceof PSQLException pg && "23505".equals(pg.getSQLState())) {
                 ServerErrorMessage error = pg.getServerErrorMessage();
-                if (error != null && ("uq_users_login".equals(error.getConstraint())
-                        || "uq_users_email".equals(error.getConstraint()))) {
+                if (error != null && error.getConstraint() != null
+                        && ACCOUNT_UNIQUE_KEYS.contains(error.getConstraint())) {
                     throw new AccountConflictException();
                 }
             }

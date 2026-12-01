@@ -10,8 +10,9 @@ UPDATE users
 SET role = 'ADMIN'
 WHERE id = :'account_id'::uuid
   AND login = :'account_login'
-  AND email = :'account_email'
+  AND lower(btrim(email) COLLATE "C") = lower(btrim(:'account_email') COLLATE "C")
   AND role = 'PARTICIPANT'
+  AND is_active
   AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN')
 RETURNING id AS granted_admin_id
 \gset

@@ -9,6 +9,7 @@ final class PersistenceMapper {
     static UserEntity toEntity(User user) {
         UserEntity row = new UserEntity();
         row.id = user.getId();
+        row.active = user.isActive();
         row.login = user.getLogin();
         row.passwordHash = user.getPasswordHash();
         row.firstName = user.getFirstName();
@@ -19,7 +20,7 @@ final class PersistenceMapper {
     }
 
     static User toDomain(UserEntity row) {
-        return new User(row.id, row.login, row.passwordHash, row.firstName, row.lastName, row.email, row.role);
+        return new User(row.id, row.login, row.passwordHash, row.firstName, row.lastName, row.email, row.role, row.active);
     }
 
     static SessionEntity toEntity(Session session) {

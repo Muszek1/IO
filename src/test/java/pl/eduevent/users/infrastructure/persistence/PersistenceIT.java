@@ -10,6 +10,9 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +46,7 @@ class PersistenceIT extends PostgresIntegrationTest {
 
     @BeforeEach
     void clearIsolatedDatabase() {
-        sql.execute("truncate table user_sessions, users");
+        sql.execute("truncate table user_sessions, users cascade");
     }
 
     @Test
@@ -93,14 +96,73 @@ class PersistenceIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void databaseRejectsUnknownRolesAndNoncanonicalIdentity() {
+    void databaseRejectsUnknownRolesAndNoncanonicalLogins() {
         UUID id = users.save(account("anna", "anna@example.pl")).getId();
         assertThatThrownBy(() -> sql.update("update users set role = 'GUEST' where id = ?", id))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> sql.update("update users set login = 'Anna' where id = ?", id))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> sql.update("update users set email = ' ANNA@example.pl' where id = ?", id))
-                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void legacyWriterGetsALoginAndEmailConflictsUseCanonicalIdentity() {
+        UUID id = sql.queryForObject("""
+                insert into users (email, password_hash, first_name, last_name, role)
+                values ('Anna@Example.pl', 'test-hash', 'Anna', 'Żak', 'ORGANIZER')
+                returning id
+                """, UUID.class);
+        User user = users.findByEmail("anna@example.pl").orElseThrow();
+        assertThat(user.getId()).isEqualTo(id);
+        assertThat(user.getLogin()).matches("user-[0-9a-f-]{36}");
+        assertThatThrownBy(() -> users.save(account("someone", "anna@example.pl")))
+                .isInstanceOf(AccountConflictException.class);
+        assertThat(sql.queryForObject("select email from users where id = ?", String.class, id))
+                .isEqualTo("Anna@Example.pl");
+    }
+
+    @Test
+    void upgradesIoV2WithoutChangingAccountIdsOrEventReferences() {
+        String schema = "io_upgrade";
+        schemaMigrations(schema).target("2").load().migrate();
+        UUID userId = sql.queryForObject("""
+                insert into io_upgrade.users (email, password_hash, first_name, last_name, role)
+                values ('Organizer@Example.pl', 'test-hash', 'Jan', 'Żak', 'ORGANIZER')
+                returning id
+                """, UUID.class);
+        sql.update("""
+                insert into io_upgrade.events (title, event_date, event_time, location, capacity, organizer_id, category_id)
+                values ('Seminar', current_date, '10:00', 'Room A', 30, ?,
+                        (select id from io_upgrade.event_categories limit 1))
+                """, userId);
+
+        assertThat(schemaMigrations(schema).load().migrate().migrationsExecuted).isOne();
+        assertThat(sql.queryForObject("select login from io_upgrade.users where id = ?", String.class, userId))
+                .isEqualTo("user-" + userId);
+        assertThat(sql.queryForObject("select organizer_id from io_upgrade.events", UUID.class)).isEqualTo(userId);
+        assertThat(sql.queryForObject("select count(*) from io_upgrade.user_sessions", Long.class)).isZero();
+    }
+
+    @Test
+    void conflictingLegacyEmailsLeaveTheIoSchemaAtV2() {
+        String schema = "io_email_collision";
+        schemaMigrations(schema).target("2").load().migrate();
+        sql.update("""
+                insert into io_email_collision.users (email, password_hash, first_name, last_name, role)
+                values ('Anna@Example.pl', 'test-hash', 'Anna', 'Żak', 'PARTICIPANT'),
+                       ('anna@example.pl', 'test-hash', 'Anna', 'Kowalska', 'PARTICIPANT')
+                """);
+
+        assertThatThrownBy(() -> schemaMigrations(schema).load().migrate()).isInstanceOf(FlywayException.class);
+        assertThat(sql.queryForObject("select count(*) from io_email_collision.users", Long.class)).isEqualTo(2);
+        assertThat(sql.queryForObject("""
+                select count(*) from information_schema.columns
+                where table_schema = 'io_email_collision' and table_name = 'users' and column_name = 'login'
+                """, Long.class)).isZero();
+    }
+
+    private FluentConfiguration schemaMigrations(String schema) {
+        return Flyway.configure().dataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword())
+                .schemas(schema).locations("classpath:db/migration");
     }
 
     @Test
