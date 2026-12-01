@@ -1,140 +1,188 @@
-# EduEvent · Moduł 1
+# EduEvent – User Management & Authorization
 
-Backend zarządzania kontami i sesjami w modularnym monolicie EduEvent. Pakiet `pl.eduevent.users.api` jest punktem wejścia dla zespołów implementujących moduły 2–8.
+Backend Modułu 1 systemu EduEvent, rozwijany w ramach przedmiotu Inżynieria Oprogramowania.
 
-Kontrakty REST i Java, przykłady React oraz wskazówki dla modułów 2–8 opisuje [przewodnik integracyjny Modułu 1](docs/MODULE_1_INTEGRATION_GUIDE.md).
+![Java 21](https://img.shields.io/badge/Java-21-B45309?style=flat-square)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-2F6F38?style=flat-square)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-305D83?style=flat-square)
+![Hibernate](https://img.shields.io/badge/Hibernate-6.6-59666B?style=flat-square)
+![Maven](https://img.shields.io/badge/Maven-3.9.11-9D2449?style=flat-square)
+![JUnit 5](https://img.shields.io/badge/JUnit-5-8A3A32?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-local%20%26%20tests-17649E?style=flat-square)
+![REST API](https://img.shields.io/badge/REST%20API-OpenAPI%203.1-476234?style=flat-square)
 
-## Uruchomienie lokalne
+## O projekcie
 
-Potrzebujesz JDK 21 (`JAVA_HOME`), Maven Wrapper z repozytorium i dostępnej bazy PostgreSQL. Pierwsze uruchomienie wrappera pobiera Maven 3.9.11 i zależności z Maven Central. Testy integracyjne korzystają z Dockera i obrazu `postgres:17`.
+EduEvent to projekt systemu do zarządzania akademickimi wydarzeniami edukacyjnymi i naukowymi. Moduł 1 dostarcza uwierzytelnianie, zarządzanie kontami i globalne role. Backend modułu jest ukończony i ma własne REST API oraz kontrakty Java przewidziane do włączenia do wspólnego modularnego monolitu.
 
-| Zmienna | Znaczenie |
+## Funkcjonalności
+
+- Rejestracja użytkowników, logowanie i wylogowanie.
+- Sesje serwerowe z czasem ważności i unieważnianiem.
+- Odczyt i edycja własnego profilu, zmiana loginu i hasła.
+- Lista kont i zarządzanie rolami przez administratora.
+- Kontrola dostępu na podstawie ważnej sesji i aktualnej roli.
+- Walidacja danych, unikalność loginów i adresów e-mail oraz haszowanie haseł BCrypt.
+- Publiczne kontrakty Java dla pozostałych modułów.
+
+## Stos technologiczny
+
+| Technologia | Wersja | Zastosowanie |
+|---|---|---|
+| Java | 21 | Aplikacja i kontrakty Java |
+| Spring Boot | 3.5.16 | Konfiguracja, Spring MVC i osadzony Tomcat |
+| Spring Security | 6.5.11 | Weryfikacja Bearer, autoryzacja i BCrypt |
+| Spring Data JPA | 3.5.13 | Repozytoria |
+| Hibernate ORM | 6.6.53.Final | Mapowanie encji i walidacja schematu |
+| PostgreSQL | 17.11 w ostatniej weryfikacji | Konta i sesje |
+| Flyway | 11.7.2 | Migracje schematu |
+| Maven | 3.9.11 przez wrapper | Kompilacja, testy i pakowanie |
+| JUnit Jupiter | 5.12.2 | Testy jednostkowe i integracyjne |
+| Mockito | 5.17.0 | Izolacja zależności w testach |
+| Testcontainers | 1.21.4 | Izolowane bazy PostgreSQL w Dockerze |
+| OpenAPI | 3.1.0 | Kontrakt HTTP |
+
+## Architektura
+
+Kontrolery REST i przyszłe moduły monolitu korzystają z tych samych publicznych interfejsów. Serwisy aplikacyjne implementują interfejsy, wykonują reguły domenowe i korzystają z portów repozytoriów. Adaptery JPA realizują porty i mapują dane w PostgreSQL.
+
+```mermaid
+flowchart LR
+    REST["REST API"] --> API["IAuth · IUserProfile"]
+    Modules["Moduły EduEvent 2–8<br/>punkty integracji"] --> API
+    App["AuthService · UserService"] -. implementują .-> API
+    App --> Domain["Model domenowy"]
+    App --> Ports["Porty repozytoriów"]
+    JPA["Adaptery JPA / Hibernate"] -. implementują .-> Ports
+    JPA --> DB[(PostgreSQL)]
+```
+
+```text
+src/main/java/pl/eduevent/users/
+├── api/                      publiczne interfejsy, DTO i role
+├── application/              serwisy aplikacyjne
+├── domain/                   konta, sesje i reguły domenowe
+├── port/                     porty repozytoriów
+├── infrastructure/
+│   ├── persistence/         encje, repozytoria i adaptery JPA
+│   └── security/             konfiguracja hashera i zegara
+└── web/                      REST API i zabezpieczenia HTTP
+
+src/main/resources/           konfiguracja, migracje i OpenAPI
+src/test/java/                testy jednostkowe i integracyjne
+docs/                         przewodnik integracyjny i raport postępu
+```
+
+## Role użytkowników
+
+| Rola lub stan | Dostęp w Module 1 |
 |---|---|
-| `DB_URL` | Wymagany JDBC URL dostępnej bazy, np. `jdbc:postgresql://127.0.0.1:55432/eduevent` |
-| `DB_USERNAME`, `DB_PASSWORD` | Wymagane dane logowania do PostgreSQL |
-| `SESSION_TTL` | Czas ważności sesji w formacie ISO 8601, domyślnie `PT24H` |
+| `ADMIN` | Własne konto i sesje, lista kont oraz zmiana ról |
+| `ORGANIZER` | Własne konto i sesje. Uprawnienia do wydarzeń określa odpowiedni moduł. |
+| `PARTICIPANT` | Własne konto i sesje. Domyślna rola po rejestracji. |
+| Gość | Niezalogowany użytkownik. Ma dostęp do rejestracji i logowania. Enum `Role` obejmuje tylko trzy role kont. |
 
-Jeśli masz już bazę deweloperską, ustaw powyższe zmienne dla tej bazy. Aby przygotować osobną, lokalną bazę w Dockerze, wykonaj poniższe polecenia w PowerShell. Wybrane hasło dotyczy tylko lokalnego kontenera.
+<a id="uruchomienie-lokalne"></a>
+
+## Szybki start
+
+**1. Wymagania.** Zainstaluj JDK 21, ustaw `JAVA_HOME` i zapewnij dostęp do PostgreSQL. Do uruchomienia lokalnej bazy z przykładu potrzebny jest Docker.
+**2. Baza danych.** Przygotuj bazę `eduevent` oraz konto z uprawnieniami do migracji schematu. Przykłady zakładają konto `eduevent_dev` i port `55432`. Przy istniejącej bazie podstaw właściwy JDBC URL i dane logowania.
+**3. Konfiguracja.** Ustaw zmienne środowiskowe w terminalu, z którego uruchomisz aplikację. Jeśli tworzysz nową bazę w Dockerze, wpisz wybrane dla niej hasło.
+
+**Windows / PowerShell**
 
 ```powershell
-$dbCredential = Get-Credential -UserName 'eduevent_dev' -Message 'Wybierz hasło do nowej lokalnej bazy'
-$env:POSTGRES_DB = 'eduevent'
-$env:POSTGRES_USER = $dbCredential.UserName
-$env:POSTGRES_PASSWORD = $dbCredential.GetNetworkCredential().Password
-docker run --name eduevent-pg-dev -d -p 127.0.0.1:55432:5432 -e POSTGRES_DB -e POSTGRES_USER -e POSTGRES_PASSWORD postgres:17
-docker exec eduevent-pg-dev pg_isready -U $env:POSTGRES_USER -d $env:POSTGRES_DB
+$credential = Get-Credential -UserName 'eduevent_dev' -Message 'Hasło lokalnej bazy PostgreSQL'
 $env:DB_URL = 'jdbc:postgresql://127.0.0.1:55432/eduevent'
-$env:DB_USERNAME = $env:POSTGRES_USER
-$env:DB_PASSWORD = $env:POSTGRES_PASSWORD
+$env:DB_USERNAME = $credential.UserName
+$env:DB_PASSWORD = $credential.GetNetworkCredential().Password
 ```
 
-Po uzyskaniu `accepting connections` uruchom `.\mvnw.cmd spring-boot:run` (Linux/macOS: `./mvnw spring-boot:run`). Domyślny port HTTP to 8080. Przy kolejnym uruchomieniu zatrzymanego kontenera wystarczy `docker start eduevent-pg-dev` i ustawienie zmiennych aplikacji w bieżącej powłoce.
+**Linux / macOS (Bash)**
 
-Przy starcie Flyway uruchamia [migrację V1](src/main/resources/db/migration/V1__create_users_and_sessions.sql). Konto bazy używane do pierwszego uruchomienia musi móc utworzyć tabele w docelowym schemacie. Hibernate sprawdza ich zgodność z encjami w trybie `ddl-auto=validate`. Przed włączeniem modułu do wspólnej bazy trzeba uzgodnić numer migracji i nazwy tabel.
+```bash
+export DB_URL='jdbc:postgresql://127.0.0.1:55432/eduevent'
+export DB_USERNAME='eduevent_dev'
+read -r -s -p 'Hasło lokalnej bazy PostgreSQL: ' DB_PASSWORD
+printf '\n'
+export DB_PASSWORD
+```
 
-## Testowanie i pakowanie
+Jeśli korzystasz z istniejącej bazy, przejdź do punktu 4. Aby utworzyć bazę w Dockerze, ustaw w bieżącym terminalu `POSTGRES_PASSWORD` na wartość `DB_PASSWORD`.
 
-| Polecenie (Windows) | Wynik |
+- PowerShell — `$env:POSTGRES_PASSWORD = $env:DB_PASSWORD`
+- Bash — `export POSTGRES_PASSWORD="$DB_PASSWORD"`
+
+Następnie uruchom kontener i poczekaj na `accepting connections`.
+
+```text
+docker run --name eduevent-pg-dev -d -p 127.0.0.1:55432:5432 -e POSTGRES_DB=eduevent -e POSTGRES_USER=eduevent_dev -e POSTGRES_PASSWORD postgres:17
+docker exec eduevent-pg-dev pg_isready -h 127.0.0.1 -U eduevent_dev -d eduevent
+```
+
+**4. Start.** Gdy baza przyjmuje połączenia, uruchom aplikację z katalogu repozytorium.
+
+| Środowisko | Polecenie |
 |---|---|
-| `.\mvnw.cmd test` | Testy domeny, serwisów, parsera Bearer, DTO i zgodności OpenAPI. Działają bez bazy i Dockera. |
-| `.\mvnw.cmd clean verify` | Pełna kompilacja, testy, plik JAR i integracja z PostgreSQL, psql i HTTP. Wymaga działającego Dockera. |
-| `java -jar target/eduevent-0.1.0-SNAPSHOT.jar` | Start zbudowanej aplikacji z konfiguracją `DB_*`. |
+| Windows / PowerShell | `.\mvnw.cmd spring-boot:run` |
+| Linux / macOS | `./mvnw spring-boot:run` |
 
-Na Linux/macOS użyj `./mvnw`. Testcontainers wybiera lokalny port i podstawia dane własnej bazy. Szczegóły wyników są w `target/surefire-reports` i `target/failsafe-reports`. Wyniki etapów i commity zapisano w [dzienniku postępu](docs/IMPLEMENTATION_PROGRESS.md), a wymagania, decyzje względem UML oraz ograniczenia w [notatkach implementacyjnych](module1-implementation-notes.md).
+Flyway zastosuje migrację przy starcie, a Hibernate zweryfikuje schemat. Domyślny adres API to `http://localhost:8080/api/v1`. Zmienna `SESSION_TTL` jest opcjonalna i domyślnie wynosi `PT24H`. Procedurę nadania pierwszej roli ADMIN opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#pierwszy-administrator).
 
-## Pierwszy administrator
+## REST API
 
-1. Zarejestruj konto przeznaczone dla operatora przez `POST /api/v1/auth/register`. Nowe konto otrzyma rolę `PARTICIPANT`.
-2. Potwierdź właściciela konta oraz jego UUID, login i e-mail. Użyj kanonicznych wartości z odpowiedzi. Samo podanie adresu przy rejestracji nie potwierdza własności skrzynki.
-3. Operator bazy uruchamia z katalogu repozytorium [skrypt psql](scripts/grant-first-admin.sql). Przykład dla lokalnej bazy z poprzedniej sekcji wymaga klienta `psql` na PATH. Ustaw parametry środowiska klienta odpowiednio do własnej bazy.
+| Metoda | Ścieżka | Operacja | Dostęp |
+|---|---|---|---|
+| POST | `/api/v1/auth/register` | Utworzenie konta uczestnika | Publiczny |
+| POST | `/api/v1/auth/login` | Utworzenie sesji | Publiczny |
+| POST | `/api/v1/auth/logout` | Unieważnienie bieżącej sesji | Ważna sesja |
+| GET | `/api/v1/users/me` | Własny profil i aktualna rola | Ważna sesja |
+| PATCH | `/api/v1/users/me` | Aktualizacja danych profilu | Ważna sesja |
+| PATCH | `/api/v1/users/me/login` | Zmiana loginu | Ważna sesja |
+| PATCH | `/api/v1/users/me/password` | Zmiana hasła i unieważnienie sesji konta | Ważna sesja |
+| GET | `/api/v1/admin/users` | Lista kont i ról | Ważna sesja z rolą `ADMIN` |
+| PATCH | `/api/v1/admin/users/{userId}/role` | Zmiana roli konta | Ważna sesja z rolą `ADMIN` |
 
-```powershell
-$accountId = Read-Host 'Potwierdzony UUID konta'
-$accountLogin = Read-Host 'Potwierdzony login'
-$accountEmail = Read-Host 'Potwierdzony e-mail'
-psql -X -h 127.0.0.1 -p 55432 -U $env:DB_USERNAME -d eduevent -v "account_id=$accountId" -v "account_login=$accountLogin" -v "account_email=$accountEmail" -f scripts/grant-first-admin.sql
-```
+Operacje chronione używają `Authorization: Bearer <sessionId>`. Kontrakt OpenAPI jest dostępny pod `http://localhost:8080/openapi/module-1.yaml` i jako [plik YAML](src/main/resources/static/openapi/module-1.yaml). Schematy żądań, odpowiedzi i błędów opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#2-rest-api).
 
-Skrypt nadaje rolę w jednej transakcji po dopasowaniu wszystkich trzech wartości do uczestnika i sprawdzeniu, że w bazie nie ma administratora. Przy braku dopasowania `psql` kończy się błędem i wycofuje transakcję. Kolejne nadania ról wykonuje zalogowany administrator przez REST lub `IUserProfile`.
+## Integracja z innymi modułami
 
-## REST
+- `IAuth` obsługuje konta i sesje oraz zwraca tożsamość z aktualną rolą.
+- `IUserProfile` udostępnia profil, operacje administratora oraz odczyty nazw i kontaktów dla zaufanych modułów.
+- `pl.eduevent.users.api` zawiera oba interfejsy, DTO, role i wyjątki. Moduły monolitu wstrzykują interfejsy przez konstruktor Springa i egzekwują uprawnienia do własnych zasobów.
 
-Dokument [OpenAPI](src/main/resources/static/openapi/module-1.yaml) jest dostępny również pod `GET /openapi/module-1.yaml` w uruchomionej aplikacji. Zawiera schematy JSON, wymagane pola, statusy i przykłady żądań. Ścieżki w tabeli są względne wobec `/api/v1`.
+## Testowanie
 
-| Metoda i ścieżka | Dostęp | Wynik |
+| Zakres | Windows / PowerShell | Linux / macOS |
 |---|---|---|
-| POST `/auth/register` | Publiczny | 201, profil nowego uczestnika |
-| POST `/auth/login` | Publiczny | 200, `sessionId` i `expiresAt` |
-| POST `/auth/logout` | Ważna sesja | 204, unieważnienie tej sesji |
-| GET `/users/me` | Ważna sesja | 200, własny profil |
-| PATCH `/users/me` | Ważna sesja | 204, zapis kompletu pól `firstName`, `lastName`, `email` |
-| PATCH `/users/me/login` | Ważna sesja | 204, zapis `newLogin` |
-| PATCH `/users/me/password` | Ważna sesja | 204, zmiana hasła i unieważnienie wszystkich sesji właściciela |
-| GET `/admin/users` | ADMIN | 200, lista kont |
-| PATCH `/admin/users/{userId}/role` | ADMIN | 204, nadanie roli |
+| Testy Surefire bez Dockera | `.\mvnw.cmd test` | `./mvnw test` |
+| Pełny build i testy integracyjne | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
 
-Klient pobiera UUID sesji z odpowiedzi na logowanie i przekazuje go w nagłówku `Authorization: Bearer <sessionId>`. Rejestracja i logowanie to dwa osobne żądania. Przykład PowerShell dla istniejącego konta w lokalnej instancji:
+JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzystają z Testcontainers, PostgreSQL oraz Spring MVC. **Ostatnia zweryfikowana kompilacja zaliczyła 86 testów** — 68 w Surefire i 18 w Failsafe, bez błędów i pominięć. [Raport postępu](docs/IMPLEMENTATION_PROGRESS.md)
 
-```powershell
-$api = 'http://localhost:8080/api/v1'
-$credential = Get-Credential -Message 'Dane konta EduEvent'
-$body = @{ login = $credential.UserName; password = $credential.GetNetworkCredential().Password } | ConvertTo-Json
-$session = Invoke-RestMethod -Method Post -Uri "$api/auth/login" -ContentType 'application/json' -Body $body
-$headers = @{ Authorization = "Bearer $($session.sessionId)" }
-Invoke-RestMethod -Method Get -Uri "$api/users/me" -Headers $headers
-Invoke-RestMethod -Method Post -Uri "$api/auth/logout" -Headers $headers
-```
+## Dokumentacja
 
-W odpowiedziach błędów pole `status` rozróżnia niepoprawne dane (400), brak uwierzytelnienia (401), brak uprawnień (403), brak konta docelowego przy operacji administratora (404) i konflikt loginu lub e-maila (409).
+| Dokument | Od czego zacząć |
+|---|---|
+| [Przewodnik techniczny i integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md) | Frontend — REST, React i sesje. Moduły 2–8 — kontrakty Java. Integracja systemu — baza i konfiguracja. |
+| [Wymagania Modułu 1 i odniesienia do UML](module1-implementation-notes.md#pokrycie-wymagań) | Mapa wymagań, kodu i testów. Źródłowa specyfikacja `docs/MODULE_1_SPEC.md` jest materiałem lokalnym. |
+| [Raport postępu implementacji](docs/IMPLEMENTATION_PROGRESS.md) | Etapy, decyzje i wyniki weryfikacji |
+| [OpenAPI](src/main/resources/static/openapi/module-1.yaml) | Kontrakt HTTP do importu w narzędziach API |
 
-## Integracja w Javie
+## Status projektu
 
-Umieść komponenty w zasięgu skanowania aplikacji `pl.eduevent`. Spring wstrzykuje publiczne interfejsy przez konstruktor. Poniższy przykład pokazuje uprawnienie do odczytu własnego profilu oraz odczyt listy kont administratora.
+| Obszar | Stan |
+|---|---|
+| Backend Modułu 1 | Ukończony |
+| Weryfikacja | Testy automatyczne zaliczone |
+| Persystencja | Encje i migracja zweryfikowane na izolowanym PostgreSQL |
+| Integracja systemowa | Oczekuje na docelową bazę i włączenie do wspólnego monolitu |
+| Ustalenia architektoniczne | Nazwy tabel i numeracja migracji, transport i czas sesji oraz dostęp do katalogu nazw i kontaktów |
 
-```java
-import java.util.List;
-import java.util.UUID;
-import org.springframework.stereotype.Component;
-import pl.eduevent.users.api.AdminUserDto;
-import pl.eduevent.users.api.AuthenticatedUserDto;
-import pl.eduevent.users.api.IAuth;
-import pl.eduevent.users.api.IUserProfile;
-import pl.eduevent.users.api.UserProfileDto;
+## Autorzy
 
-@Component
-class AccountQueries {
-    private final IAuth auth;
-    private final IUserProfile profiles;
+- Piotr Matuszczyk
+- Mateusz Krupa
 
-    AccountQueries(IAuth auth, IUserProfile profiles) {
-        this.auth = auth;
-        this.profiles = profiles;
-    }
-
-    AuthenticatedUserDto identity(UUID sessionId) {
-        return auth.validateSession(sessionId);
-    }
-
-    UserProfileDto ownProfile(UUID sessionId) {
-        return profiles.getOwnProfile(sessionId);
-    }
-
-    List<AdminUserDto> accounts(UUID adminSessionId) {
-        return profiles.getAllUsers(adminSessionId);
-    }
-}
-```
-
-Wynikiem `validateSession` jest UUID konta i jego aktualna rola. Moduł wywołujący sprawdza następnie prawo tej osoby do konkretnego wydarzenia, zapisu lub raportu. UUID sesji jest poświadczeniem.
-
-| Odbiorcy | Wywołanie Java | Wynik |
-|---|---|---|
-| 2 i 3 | `profiles.findUserName(organizerId)` | Opcjonalne ID, imię i nazwisko organizatora |
-| 4 i 5 | `auth.validateSession(sessionId).id()` | ID zalogowanej osoby |
-| 6 | `profiles.findUserNames(participantIds)` | ID, imiona i nazwiska wybranych istniejących kont, bez powtórzeń i gwarancji kolejności |
-| 7 | `profiles.findUserContact(recipientId)` | Opcjonalne ID i e-mail odbiorcy |
-| 8 | `profiles.getAllUsers(adminSessionId)` | Lista kont i ról dostępna dla administratora |
-
-Odczyty nazw i kontaktów są przeznaczone dla zaufanych komponentów tego samego procesu. Zakres listy uczestników albo zbiór odbiorców ustala wywołujący moduł. Brak konta daje `Optional.empty()`, a odczyt zbiorczy pomija nieznane ID. Metody administracyjne i operacje własnego profilu zawsze wymagają sesji.
-
-Kod wywołujący może obsłużyć `InvalidSessionException` żądaniem ponownego logowania, a `AccessDeniedException` odmową dostępu. `InvalidCredentialsException` oznacza błędne dane logowania lub błędne bieżące hasło. `InvalidInputException` oznacza błąd danych wejściowych, `AccountConflictException` konflikt loginu lub e-maila, a `UserNotFoundException` brak docelowego konta przy zmianie roli przez administratora. Wszystkie te typy znajdują się w `pl.eduevent.users.api`.
+Projekt realizowany w ramach przedmiotu Inżynieria Oprogramowania w roku akademickim 2026/2027.
