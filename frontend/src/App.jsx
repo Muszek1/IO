@@ -67,9 +67,6 @@ function Shell() {
             <div className="brand-row">
               <span className="brand-logo">EduEvent</span>
             </div>
-            <p className="subtitle">
-              Rejestracja, logowanie i zarządzanie kontami użytkowników
-            </p>
           </div>
 
           {auth.status === 'authenticated' && (
