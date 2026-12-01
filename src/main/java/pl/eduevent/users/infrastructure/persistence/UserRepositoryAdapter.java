@@ -1,0 +1,90 @@
+package pl.eduevent.users.infrastructure.persistence;
+
+import jakarta.persistence.EntityManager;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import pl.eduevent.users.api.AccountConflictException;
+import pl.eduevent.users.domain.User;
+import pl.eduevent.users.port.UserRepository;
+
+@Repository
+@Transactional(readOnly = true)
+class UserRepositoryAdapter implements UserRepository {
+    private final JpaUserRepository rows;
+    private final EntityManager entityManager;
+
+    UserRepositoryAdapter(JpaUserRepository rows, EntityManager entityManager) {
+        this.rows = rows;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    @Transactional
+    public User save(User user) {
+        try {
+            // Flush here so a concurrent uniqueness conflict reaches Java and HTTP callers alike.
+            return snapshot(rows.saveAndFlush(PersistenceMapper.toEntity(user)));
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getMostSpecificCause() instanceof PSQLException pg && "23505".equals(pg.getSQLState())) {
+                ServerErrorMessage error = pg.getServerErrorMessage();
+                if (error != null && ("uq_users_login".equals(error.getConstraint())
+                        || "uq_users_email".equals(error.getConstraint()))) {
+                    throw new AccountConflictException();
+                }
+            }
+            throw ex;
+        }
+    }
+
+    @Override
+    public Optional<User> findById(UUID id) {
+        return rows.findById(id).map(this::snapshot);
+    }
+
+    @Override
+    public Optional<User> findByLogin(String login) {
+        return rows.findByLogin(login).map(this::snapshot);
+    }
+
+    @Override
+    public Optional<User> findByEmail(String email) {
+        return rows.findByEmail(email).map(this::snapshot);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<User> findByIdForUpdate(UUID id) {
+        return rows.lockById(id).map(this::snapshot);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<User> findByLoginForUpdate(String login) {
+        return rows.lockByLogin(login).map(this::snapshot);
+    }
+
+    @Override
+    public List<User> findAll() {
+        return rows.findAll().stream().map(this::snapshot).toList();
+    }
+
+    @Override
+    public List<User> findAllById(Collection<UUID> ids) {
+        return rows.findAllById(ids).stream().map(this::snapshot).toList();
+    }
+
+    private User snapshot(UserEntity row) {
+        // A subsequent read (especially after acquiring a lock) must see the latest committed role/hash.
+        User user = PersistenceMapper.toDomain(row);
+        entityManager.detach(row);
+        return user;
+    }
+}
