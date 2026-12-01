@@ -27,8 +27,61 @@
   border-radius: 0 0 14px 14px;
 }
 
-a.btn {
+a.btn,
+a.tab {
   text-decoration: none;
+}
+
+/* Zalogowany użytkownik w nagłówku */
+.user-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+/* Role w kolorach znaczników statusu z projektu referencyjnego */
+.badge-role-admin {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge-role-organizer {
+  background: #eff6ff;
+  color: var(--primary);
+}
+
+.badge-role-participant {
+  background: var(--draft-bg);
+  color: var(--draft-text);
+}
+
+/* Panel treści: wygląd .event-card */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .form-hint {
