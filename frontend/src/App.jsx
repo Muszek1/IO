@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './auth/AuthProvider.jsx';
 import { navigate, useHashRoute } from './auth/navigation.js';
 import RoleBadge from './components/RoleBadge.jsx';
 import AdminPage from './pages/AdminPage.jsx';
+import EventsPage from './pages/EventsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
@@ -46,6 +47,7 @@ function Shell() {
   };
 
   const isAdmin = auth.profile?.role === 'ADMIN';
+  const canManageEvents = isAdmin || auth.profile?.role === 'ORGANIZER';
 
   // Po zalogowaniu ekrany gościa nie mają sensu: adres przechodzi na profil.
   const onGuestRoute = ['', 'login', 'register'].includes(route);
@@ -56,7 +58,9 @@ function Shell() {
   // Przed wejściem do widoku zależnego od roli pobieramy aktualną rolę z serwera.
   const { status, refreshProfile } = auth;
   useEffect(() => {
-    if (status === 'authenticated' && route === 'admin') refreshProfile().catch(() => {});
+    if (status === 'authenticated' && ['admin', 'events'].includes(route)) {
+      refreshProfile().catch(() => {});
+    }
   }, [status, route, refreshProfile]);
 
   return (
@@ -140,11 +144,20 @@ function Shell() {
               <div className="tabs">
                 <a
                   href="#/profile"
-                  className={`tab ${route !== 'admin' ? 'tab-active' : ''}`}
-                  aria-current={route !== 'admin' ? 'page' : undefined}
+                  className={`tab ${!['admin', 'events'].includes(route) ? 'tab-active' : ''}`}
+                  aria-current={!['admin', 'events'].includes(route) ? 'page' : undefined}
                 >
                   Mój profil
                 </a>
+                {canManageEvents && (
+                  <a
+                    href="#/events"
+                    className={`tab ${route === 'events' ? 'tab-active' : ''}`}
+                    aria-current={route === 'events' ? 'page' : undefined}
+                  >
+                    Moje wydarzenia
+                  </a>
+                )}
                 {isAdmin && (
                   <a
                     href="#/admin"
@@ -157,7 +170,11 @@ function Shell() {
               </div>
             </nav>
 
-            {route === 'admin' ? (
+            {route === 'events' ? (
+              canManageEvents ? <EventsPage /> : (
+                <div className="empty-state">Panel wydarzeń jest dostępny dla organizatora i administratora.</div>
+              )
+            ) : route === 'admin' ? (
               isAdmin ? (
                 <AdminPage />
               ) : (

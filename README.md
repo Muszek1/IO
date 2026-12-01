@@ -1,6 +1,6 @@
-# EduEvent – User Management & Authorization
+# EduEvent — konta i wydarzenia
 
-Backend Modułu 1 systemu EduEvent, rozwijany w ramach przedmiotu Inżynieria Oprogramowania.
+Lokalna wersja integracyjna Modułu 1 (konta i sesje) oraz Modułu 2 (wydarzenia).
 
 ![Java 25](https://img.shields.io/badge/Java-25-B45309?style=flat-square)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-2F6F38?style=flat-square)
@@ -142,7 +142,7 @@ docker compose --profile app up -d --build
 
 W PowerShell użyj `Copy-Item .env.example .env`. Uzupełnij `POSTGRES_PASSWORD` przed wykonaniem poleceń Docker. Jeśli PostgreSQL uruchamiasz przez Compose, a backend przez Maven Wrapper, ustaw na hoście `POSTGRES_PORT=55432`, `POSTGRES_USER`, `POSTGRES_PASSWORD` oraz, w razie potrzeby, `POSTGRES_DB`. Zmienne `DB_URL`, `DB_USERNAME` i `DB_PASSWORD` mają pierwszeństwo. Compose odczytuje `.env` samodzielnie, a proces Maven wymaga zmiennych w swojej powłoce.
 
-Flyway na pustej bazie Modułu 1 wykonuje samodzielną migrację V1 i migrację V4. Na istniejącej bazie samodzielnego Modułu 1 z V1 wykona tylko V4. V4 unieważnia sesje po wyłączeniu konta. Wspólny backend z `main` wymaga własnego zestawu lokalizacji migracji zgodnie z instrukcją integracji.
+Domyślna konfiguracja wspólnego backendu uruchamia Flyway z V1–V4. Na bazie IO z historią V1/V2 zastosuje tylko V3 i V4. Dotychczasową bazę samodzielnego Modułu 1 uruchamiaj przez profil `standalone`, który włącza wyłącznie funkcje kont i korzysta z jego oryginalnego V1 oraz V4.
 
 We wspólnym backendzie IO zachowaj V1/V2 i historię Flyway. Ustaw `spring.flyway.locations=classpath:db/migration,classpath:db/io-integration,classpath:db/account-lifecycle`, aby zastosować [V3](src/main/resources/db/io-integration/V3__extend_users_with_accounts_and_sessions.sql) i [V4](src/main/resources/db/account-lifecycle/V4__revoke_sessions_when_account_is_disabled.sql). Przećwicz migrację na kopii bazy. Kolizje znormalizowanych e-maili przerywają V3, a ręczna podmiana `users` lub osobna historia Flyway wymaga sprawdzenia schematu.
 
@@ -166,6 +166,12 @@ Operacje chronione używają `Authorization: Bearer <sessionId>`. Kontrakt OpenA
 
 Interfejs React + Vite znajduje się w katalogu [`frontend/`](frontend/README.md). Przy działającym backendzie uruchom go poleceniami `npm install` i `npm run dev` z katalogu `frontend`. Aplikacja jest dostępna pod `http://localhost:5173`. Adres backendu dla proxy Vite ustawia zmienna `BACKEND_URL`, domyślnie `http://localhost:8080`.
 
+
+### Panel wydarzeń
+
+Zaloguj się jako organizator lub administrator i otwórz `#/events`. Żądania wydarzeń używają tej samej sesji Bearer co żądania kont. Szczegóły opublikowanych wydarzeń można odczytać publicznie, a zarządzanie wydarzeniami jest chronione.
+
+Tryb demonstracyjny Modułu 2 wymaga jednocześnie profilu `dev` i flagi `eduevent.dev.stub-auth=true`. Dla normalnej integracji pozostaw tę flagę wyłączoną.
 ## Integracja z innymi modułami
 
 - `IAuth` obsługuje konta i sesje oraz zwraca tożsamość z aktualną rolą.

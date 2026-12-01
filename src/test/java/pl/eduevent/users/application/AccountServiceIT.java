@@ -49,7 +49,7 @@ class AccountServiceIT extends PostgresIntegrationTest {
 
     @BeforeEach
     void clearIsolatedDatabase() {
-        sql.execute("truncate table user_sessions, users");
+        sql.execute("truncate table user_sessions, users cascade");
     }
 
     @Test

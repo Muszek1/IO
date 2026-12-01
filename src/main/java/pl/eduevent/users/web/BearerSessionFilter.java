@@ -24,17 +24,21 @@ final class BearerSessionFilter extends OncePerRequestFilter {
     private static final String SCHEME = "Bearer ";
     private final IAuth auth;
     private final RequestMatcher publicEndpoints;
+    private final RequestMatcher optionalBearerEndpoints;
     private final AccountProblems errors;
 
-    BearerSessionFilter(IAuth auth, RequestMatcher publicEndpoints, AccountProblems errors) {
+    BearerSessionFilter(IAuth auth, RequestMatcher publicEndpoints, RequestMatcher optionalBearerEndpoints,
+                        AccountProblems errors) {
         this.auth = auth;
         this.publicEndpoints = publicEndpoints;
+        this.optionalBearerEndpoints = optionalBearerEndpoints;
         this.errors = errors;
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return publicEndpoints.matches(request);
+        return publicEndpoints.matches(request)
+                || (optionalBearerEndpoints.matches(request) && request.getHeader(HttpHeaders.AUTHORIZATION) == null);
     }
 
     @Override

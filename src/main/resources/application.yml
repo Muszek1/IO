@@ -18,12 +18,19 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
-    locations: classpath:db/standalone,classpath:db/account-lifecycle
+    locations: classpath:db/migration,classpath:db/io-integration,classpath:db/account-lifecycle
     baseline-on-migrate: false
 
 eduevent:
+  dev:
+    stub-auth: false
   users:
     session-ttl: ${SESSION_TTL:PT24H}
 
 server:
   port: ${SERVER_PORT:8080}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method

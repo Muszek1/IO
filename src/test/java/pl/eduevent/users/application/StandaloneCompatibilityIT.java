@@ -7,11 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import pl.eduevent.users.PostgresIntegrationTest;
 import pl.eduevent.users.api.IAuth;
 import pl.eduevent.users.api.RegisterRequest;
 
 @SpringBootTest
+@ActiveProfiles("standalone")
 class StandaloneCompatibilityIT extends PostgresIntegrationTest {
     @Autowired private IAuth auth;
     @Autowired private JdbcTemplate sql;

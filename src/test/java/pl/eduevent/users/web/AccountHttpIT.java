@@ -15,6 +15,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,7 +54,7 @@ class AccountHttpIT extends PostgresIntegrationTest {
 
     @BeforeEach
     void clearIsolatedDatabase() {
-        sql.execute("truncate table user_sessions, users");
+        sql.execute("truncate table user_sessions, users cascade");
     }
 
     @Test
@@ -213,6 +214,41 @@ class AccountHttpIT extends PostgresIntegrationTest {
                 expires_at = now() - interval '1 hour' where id = ?
                 """, UUID.fromString(token));
         http.perform(get(ME).header(AUTHORIZATION, bearer)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void eventsUseTheVerifiedAccountAndReactivationRequiresFreshLogin() throws Exception {
+        UUID userId = UUID.fromString(register("organizer").get("id").asText());
+        String oldBearer = bearer("organizer");
+        String secondBearer = bearer("organizer");
+        http.perform(get("/api/events/my")).andExpect(status().isUnauthorized());
+        http.perform(get("/api/events/my").header(AUTHORIZATION, oldBearer)).andExpect(status().isForbidden());
+
+        sql.update("update users set role = 'ORGANIZER' where id = ?", userId);
+        UUID categoryId = sql.queryForObject("select id from event_categories order by name limit 1", UUID.class);
+        ResultActions created = send(post("/api/events").header(AUTHORIZATION, oldBearer), Map.of(
+                "title", "Integration workshop", "date", LocalDate.now().plusDays(7).toString(),
+                "time", "12:00", "durationMinutes", 90, "location", "Main hall", "capacity", 50,
+                "categoryId", categoryId, "publishImmediately", false));
+        var creationResponse = created.andReturn().getResponse();
+        assertThat(creationResponse.getStatus()).withFailMessage(creationResponse.getContentAsString()).isEqualTo(201);
+        JsonNode event = read(created);
+        assertThat(event.get("organizerId").asText()).isEqualTo(userId.toString());
+        http.perform(get("/api/events/{id}", event.get("id").asText())).andExpect(status().isForbidden());
+
+        sql.update("update users set is_active = false where id = ?", userId);
+        login("organizer", PASSWORD).andExpect(status().isUnauthorized());
+        http.perform(get(ME).header(AUTHORIZATION, oldBearer)).andExpect(status().isUnauthorized());
+        assertThat(sql.queryForObject("select count(*) from user_sessions where user_id = ? and is_active",
+                Integer.class, userId)).isZero();
+
+        sql.update("update users set is_active = true where id = ?", userId);
+        for (String revoked : List.of(oldBearer, secondBearer)) {
+            http.perform(get(ME).header(AUTHORIZATION, revoked)).andExpect(status().isUnauthorized());
+        }
+        String fresh = bearer("organizer");
+        http.perform(get("/api/events/my").header(AUTHORIZATION, fresh)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(event.get("id").asText()));
     }
 
     private Map<String, Object> registration(String login) {
