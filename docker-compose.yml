@@ -1,0 +1,27 @@
+# PostgreSQL EduEvent przeniesiony z IO-main/docker-compose.yml (usługa postgres bez zmian).
+# Pominięto usługę backend (obraz Modułu 2 z IO-main/Dockerfile) i pgadmin (profil tools).
+# name: io wiąże ten plik z istniejącym projektem Compose, więc obsługuje ten sam kontener
+# eduevent-postgres i wolumen io_eduevent_pgdata zamiast tworzyć nową, pustą bazę.
+name: io
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    container_name: eduevent-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-eduevent}
+      POSTGRES_USER: ${POSTGRES_USER:-eduevent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eduevent_secret}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - eduevent_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eduevent} -d ${POSTGRES_DB:-eduevent}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  eduevent_pgdata:

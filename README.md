@@ -130,6 +130,30 @@ docker exec eduevent-pg-dev pg_isready -h 127.0.0.1 -U eduevent_dev -d eduevent
 
 Flyway zastosuje migrację przy starcie, a Hibernate zweryfikuje schemat. Domyślny adres API to `http://localhost:8080/api/v1`. Zmienna `SESSION_TTL` jest opcjonalna i domyślnie wynosi `PT24H`. Procedurę nadania pierwszej roli ADMIN opisuje [przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md#pierwszy-administrator).
 
+### Wspólny PostgreSQL z IO-main (Docker Compose)
+
+Zamiast osobnej bazy z punktów 2–3 można użyć PostgreSQL EduEvent z `IO-main`. Plik [docker-compose.yml](docker-compose.yml) obok `pom.xml` zawiera przeniesioną usługę `postgres` (`postgres:19-alpine`, kontener `eduevent-postgres`, wolumen `eduevent_pgdata`, baza `eduevent`). `name: io` wiąże go z istniejącym projektem Compose, więc obsługuje ten sam kontener i dane co `IO-main`. Usługi `backend` (obraz Modułu 2) i `pgadmin` zostały w `IO-main`.
+
+```bash
+cp .env.example .env          # .env jest w .gitignore; uzupełnij hasło bazy
+docker compose config --quiet
+docker compose up -d postgres
+set -a; . ./.env; set +a
+./mvnw spring-boot:run
+```
+
+PowerShell: ustaw zmienne z tabeli poniżej przez `$env:NAZWA = 'wartość'`, jak w punkcie 3, a potem uruchom `.\mvnw.cmd spring-boot:run`.
+
+| Zmienna w `.env` | Znaczenie |
+|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Konfiguracja usługi `postgres`, jak w `IO-main/.env.example` |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Połączenie backendu na hoście: `jdbc:postgresql://localhost:${POSTGRES_PORT}/${POSTGRES_DB}`. Backend w tej samej sieci Compose użyłby `jdbc:postgresql://postgres:5432/eduevent`. |
+| `SPRING_FLYWAY_TABLE=flyway_schema_history_accounts` | Osobna historia migracji Modułu 1, bo `flyway_schema_history` zawiera V1/V2 Modułu 2 |
+| `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true`, `SPRING_FLYWAY_BASELINE_VERSION=0` | Pierwszy start na niepustym schemacie: baseline 0, potem `V1` Modułu 1 |
+| `SERVER_PORT=8081` | Port 8080 zajmuje backend Modułu 2. Frontend uruchom z `BACKEND_URL=http://localhost:8081`. |
+
+Moduł 1 i Moduł 2 dzielą schemat `public`. Tabelę `users` Modułu 2 zastąpiła tabela Modułu 1 (kopia bazy sprzed zmiany jest poza repozytorium w `../backups/`). Inicjalizator `DevDataInitializer` Modułu 2 wstawia do `users` kolumny ze starego schematu, więc Moduł 2 w profilu dev wymaga `eduevent.dev.seed-default-organizer=false` albo przejścia na konta Modułu 1. `docker compose up` ostrzega o kontenerze `eduevent-backend` jako osieroconym — nie używaj `--remove-orphans`, bo usunie backend Modułu 2.
+
 ## REST API
 
 | Metoda | Ścieżka | Operacja | Dostęp |
