@@ -3,6 +3,8 @@ package pl.eduevent.event.integration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -50,14 +52,15 @@ class CurrentUserProviderTest {
         assertThat(securityProvider.isOrganizerOrAdmin()).isFalse();
     }
 
-    @Test
+    @ParameterizedTest
+    @CsvSource({"bad-uuid, ROLE_ORGANIZER", "bad-uuid, ROLE_ADMIN", "1-1-1-1-1, ROLE_ORGANIZER", "1-1-1-1-1, ROLE_ADMIN"})
     @DisplayName("Domyślny provider: błędny format UUID w kontekście daje pusty UUID")
-    void securityProvider_invalidUuidPrincipal_returnsEmptyUuid() {
+    void securityProvider_invalidUuidPrincipal_returnsEmptyUuid(String principal, String role) {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
-                        "not-a-valid-uuid",
+                        principal,
                         "n/a",
-                        List.of(new SimpleGrantedAuthority("ROLE_ORGANIZER"))
+                        List.of(new SimpleGrantedAuthority(role))
                 )
         );
 
@@ -122,14 +125,15 @@ class CurrentUserProviderTest {
         assertThat(stubProvider.isAdmin()).isFalse();
     }
 
-    @Test
+    @ParameterizedTest
+    @CsvSource({"bad-uuid, ROLE_ORGANIZER", "bad-uuid, ROLE_ADMIN", "1-1-1-1-1, ROLE_ORGANIZER", "1-1-1-1-1, ROLE_ADMIN"})
     @DisplayName("StubCurrentUserProvider (dev): błędny UUID uwierzytelnionego użytkownika daje Optional.empty()")
-    void stubProvider_authenticatedInvalidUuid_returnsEmpty() {
+    void stubProvider_authenticatedInvalidUuid_returnsEmpty(String principal, String role) {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
-                        "bad-uuid",
+                        principal,
                         "n/a",
-                        List.of(new SimpleGrantedAuthority("ROLE_ORGANIZER"))
+                        List.of(new SimpleGrantedAuthority(role))
                 )
         );
 

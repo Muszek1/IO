@@ -30,7 +30,8 @@ public class SecurityContextCurrentUserProvider implements CurrentUserProvider {
             return Optional.empty();
         }
         try {
-            return Optional.of(UUID.fromString(name));
+            UUID id = UUID.fromString(name);
+            return id.toString().equalsIgnoreCase(name) ? Optional.of(id) : Optional.empty();
         } catch (IllegalArgumentException ignored) {
             return Optional.empty();
         }
