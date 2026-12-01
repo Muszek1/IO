@@ -21,6 +21,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,6 +36,7 @@ import pl.eduevent.users.port.UserRepository;
 @DataJpaTest(showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({UserRepositoryAdapter.class, SessionRepositoryAdapter.class})
+@TestPropertySource(properties = "spring.flyway.locations=classpath:db/io-baseline,classpath:db/io-integration,classpath:db/account-lifecycle")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PersistenceIT extends PostgresIntegrationTest {
     private static final Instant START = Instant.parse("2026-01-01T10:00:00.123456Z");
@@ -135,7 +137,7 @@ class PersistenceIT extends PostgresIntegrationTest {
                         (select id from io_upgrade.event_categories limit 1))
                 """, userId);
 
-        assertThat(schemaMigrations(schema).load().migrate().migrationsExecuted).isOne();
+        assertThat(schemaMigrations(schema).load().migrate().migrationsExecuted).isEqualTo(2);
         assertThat(sql.queryForObject("select login from io_upgrade.users where id = ?", String.class, userId))
                 .isEqualTo("user-" + userId);
         assertThat(sql.queryForObject("select organizer_id from io_upgrade.events", UUID.class)).isEqualTo(userId);
@@ -162,7 +164,8 @@ class PersistenceIT extends PostgresIntegrationTest {
 
     private FluentConfiguration schemaMigrations(String schema) {
         return Flyway.configure().dataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword())
-                .schemas(schema).locations("classpath:db/migration");
+                .schemas(schema).locations("classpath:db/io-baseline", "classpath:db/io-integration",
+                        "classpath:db/account-lifecycle");
     }
 
     @Test

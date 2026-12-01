@@ -53,7 +53,7 @@ class AccountHttpIT extends PostgresIntegrationTest {
 
     @BeforeEach
     void clearIsolatedDatabase() {
-        sql.execute("truncate table user_sessions, users cascade");
+        sql.execute("truncate table user_sessions, users");
     }
 
     @Test

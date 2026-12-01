@@ -2,11 +2,14 @@
 
 Moduł 1 udostępnia konta, sesje i role użytkowników. Frontend integruje się przez REST, a pozostałe moduły wspólnego monolitu przez interfejsy Java. Instrukcje uruchomienia są w [README projektu](../README.md#uruchomienie-lokalne) i [README frontendu](../frontend/README.md#uruchomienie).
 
-## Przed scaleniem z main
+## Instrukcja dla zespołu Modułu 2
 
-- Symulacja scalenia zatwierdzonych commitów lokalnej kopii `IO/main` i gałęzi `Modul1` wykazała konflikty m.in. w `pom.xml`, `EduEventApplication.java`, `docker-compose.yml`, `.env.example` oraz plikach wejściowych i konfiguracji frontendu. Uzgodnij jeden build, jeden punkt startowy backendu i jedną konfigurację Compose. Zachowaj istniejące funkcje obu modułów.
-- Połącz widoki kont i wydarzeń we wspólnym `frontend/src/App.jsx` oraz uzgodnij routing i konfigurację Vite. Wspólny backend musi zachować reguły Security tras Modułu 1. Moduł 2 nadal korzysta z zastępczego dostawcy tożsamości i wymaga podłączenia rzeczywistej sesji oraz własnych reguł dostępu do wydarzeń.
-- Sprawdź wspólny build oraz scenariusze kont i wydarzeń po rozwiązaniu konfliktów. Dotychczasowa weryfikacja obejmuje samodzielny Moduł 1 i zgodność migracji z IO. Przed otwarciem PR zapisz zmiany integracyjne w commicie.
+Gałąź `Modul1` dostarcza tylko Moduł 1. Gotowy przykład rozwiązania konfliktów jest w lokalnym commicie `62130f4` na gałęzi `codex/io-integration-reference`. Sprawdzono go z kopią `IO/main` na `fc446a7`. Włączenie samodzielnej gałęzi `Modul1` zwykłym scaleniem Git nadal może wymagać rozwiązania konfliktów w plikach wspólnych.
+
+1. **Build i konfiguracja.** Zachowaj jeden `pom.xml`, jedną klasę startową `pl.eduevent.EduEventApplication`, jeden `application.yml` i jeden Compose. W POM Modułu 2 zachowaj Lombok z konfiguracją procesora adnotacji i Springdoc. Dodaj zależności Testcontainers i wykonanie Failsafe z POM Modułu 1. Zepnij konfiguracje portu, datasource i Flyway zgodnie z następną sekcją. Aplikacja musi skanować pakiety obu modułów. Jeżeli pozostały dwa beany `Clock`, oznacz zegar czasu lokalnego wydarzeń jako `@Primary`. Moduł 1 wybiera własny zegar UTC przez `@Qualifier("userSessionClock")`.
+2. **Tożsamość w Module 2.** W `event/integration` zastąp `StubCurrentUserProvider` implementacją `CurrentUserProvider`, która pobiera UUID oraz role z uwierzytelnionego żądania. Dostosuj łańcuch Spring Security Modułu 1, by obsługiwał także `/api/events/**` i wyprzedzał ogólny łańcuch IO. Filtr Bearer wywołuje `IAuth.validateSession` i zapisuje zweryfikowany UUID oraz rolę w kontekście. Brak uwierzytelnienia daje pustą tożsamość i brak ról. Usuń fallback do demonstracyjnego organizatora. Zarządzanie wydarzeniami wymaga sesji, a serwis sprawdza aktualną rolę i właściciela zasobu. Odczyt szczegółów opublikowanego wydarzenia może działać dla gościa, zaś szkic pozostaje chroniony.
+3. **Frontend.** Zostaw jedną konfigurację Vite, jeden plik wejściowy i jeden `App.jsx`. Przenieś widok wydarzeń do komponentu dostępnego z nawigacji organizatora i administratora. Klient HTTP wydarzeń korzysta z istniejącego stanu sesji kont i wysyła Bearer do `/api/events/**`. W lokalnym środowisku jeden proxy Vite kieruje `/api` do wspólnego backendu. Użyj jednego pliku lock i sprawdź `npm ci`.
+4. **Weryfikacja po scaleniu.** Uruchom `mvnw clean verify`, `npm test` i `npm run build`. Sprawdź, czy organizator zapisuje wydarzenie ze swoim UUID, uczestnik nie może zarządzać wydarzeniem, a wyłączenie konta odrzuca jego sesje zarówno w profilu, jak i w panelu wydarzeń.
 
 ## 2. REST API
 
@@ -27,6 +30,7 @@ Frontend i klienci HTTP korzystają z [OpenAPI](../src/main/resources/static/ope
 - Logowanie zwraca `sessionId` i `expiresAt`. Żądania chronione wysyłaj z `Authorization: Bearer <sessionId>`. Frontend pobiera `GET /api/v1/users/me` po logowaniu i przy odtwarzaniu sesji. Do lokalnej integracji użyj proxy Vite. Przy osobnych originach ustal politykę CORS.
 - Po zmianie hasła wszystkie sesje konta tracą ważność. Gdy zmiana hasła zwróci 401, sprawdź profil z tym samym tokenem. Ważna sesja wskazuje na błędne stare hasło, a 401 z profilu oznacza konieczność ponownego logowania. Po 403 odśwież profil i uprawnienia.
 - Role kont to `ADMIN`, `ORGANIZER` i `PARTICIPANT`. Publiczna rejestracja nadaje `PARTICIPANT`. UI korzysta z aktualnej roli odczytanej z serwera, a uprawnienia egzekwuje backend.
+- `users.is_active = false` blokuje logowanie i walidację sesji. Wyłączenie konta unieważnia jego sesje. Ponowna aktywacja wymaga nowego logowania.
 
 ## Publiczne interfejsy Java
 
@@ -45,12 +49,11 @@ Wstrzykuj przez konstruktor Springa interfejsy z pakietu `pl.eduevent.users.api`
 
 | Stan bazy | Sposób integracji |
 |---|---|
-| Baza `main` z oryginalnymi migracjami IO V1/V2 | Zachowaj tabele i historię `flyway_schema_history`. Po wdrożeniu wspólnego backendu Flyway zastosuje tylko [V3](../src/main/resources/db/migration/V3__extend_users_with_accounts_and_sessions.sql). |
-| Nowa baza | Flyway wykona V1, V2 i V3. Uruchom ją zgodnie z README. |
-| Dotychczasowa samodzielna baza Modułu 1 | Ustaw `SPRING_PROFILES_ACTIVE=standalone`, aby użyć pierwotnej migracji kont i sesji. |
+| Baza `main` z oryginalnymi migracjami IO V1/V2 | Zachowaj V1/V2 i historię `flyway_schema_history`. We wspólnym backendzie ustaw `spring.flyway.locations=classpath:db/migration,classpath:db/io-integration,classpath:db/account-lifecycle`. Flyway zastosuje V3 i V4. |
+| Nowa lub dotychczasowa samodzielna baza Modułu 1 | Domyślna konfiguracja `Modul1` skanuje `db/standalone` i `db/account-lifecycle`. Pusta baza dostanie V1 i V4. Istniejąca baza Modułu 1 z V1 dostanie V4. |
 | Baza po ręcznej podmianie `users` lub z `flyway_schema_history_accounts` | Najpierw porównaj rzeczywisty schemat i historię z kopią bazy. Ten wariant wymaga osobnego uzgodnienia migracji. |
 
-**Schemat `main` wymaga rozszerzenia przez V3.** Migracja dodaje `users.login`, unikalność znormalizowanego e-maila i tabelę `user_sessions`. Zachowuje UUID kont oraz klucze obce istniejących tabel. Dotychczasowym kontom przypisuje login `user-<uuid>`. Przy kolizji adresów e-mail po normalizacji PostgreSQL wycofa V3. Przed migracją na współdzielonej bazie sprawdź historię Flyway i przećwicz wdrożenie na kopii danych. Znaczenie `users.is_active` nadal wymaga wspólnego ustalenia.
+[V3](../src/main/resources/db/io-integration/V3__extend_users_with_accounts_and_sessions.sql) dodaje istniejącym kontom login `user-<uuid>`, unikalność znormalizowanego e-maila i tabelę `user_sessions`. Zachowuje UUID oraz klucze obce. PostgreSQL wycofa V3 w razie kolizji e-maili po normalizacji. [V4](../src/main/resources/db/account-lifecycle/V4__revoke_sessions_when_account_is_disabled.sql) unieważnia istniejące sesje wyłączonych kont i dodaje trigger odwołujący sesje w tej samej transakcji co wyłączenie konta. Przed migracją na współdzielonej bazie sprawdź historię Flyway i wykonaj próbę na kopii danych.
 
 Konfiguracja przyjmuje `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` i `POSTGRES_PASSWORD` albo nadpisania `DB_URL`, `DB_USERNAME` i `DB_PASSWORD`. Szczegóły są w [application.yml](../src/main/resources/application.yml) i [Docker Compose](../docker-compose.yml).
 
@@ -66,4 +69,4 @@ Zarejestruj konto operatora, potwierdź jego tożsamość i przekaż jego UUID, 
 | WF-05–WF-07 | Lista kont, zmiany ról, kontrola dostępu i publiczne kontrakty Java |
 | WNF-01–WNF-02 | Haszowanie BCrypt, walidacja danych i ograniczenia bazy |
 
-Ostatnia weryfikacja Modułu 1 zaliczyła 90 testów backendu. Testy na izolowanym PostgreSQL objęły V2 → V3 z zachowaniem powiązania wydarzenia z organizatorem, wycofanie V3 przy kolizji e-maili i profil `standalone`. Odrębny test Compose potwierdził rejestrację, logowanie i pobranie własnego profilu. Po scaleniu uruchom ponownie `.\mvnw.cmd clean verify` lub `./mvnw clean verify` oraz testy wspólnego frontendu.
+Testy Modułu 1 uruchamiaj przez `.\mvnw.cmd clean verify` lub `./mvnw clean verify`. Schemat IO V1/V2 jest dostępny wyłącznie jako fixture testowy. Testy sprawdzają przejście V2 → V4, zachowanie powiązań kont z wydarzeniami, wycofanie V3 przy kolizji e-maili oraz ponowne logowanie po aktywacji konta.

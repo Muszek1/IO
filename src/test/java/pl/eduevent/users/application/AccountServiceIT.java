@@ -8,6 +8,7 @@ import static org.awaitility.Awaitility.await;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -48,7 +49,7 @@ class AccountServiceIT extends PostgresIntegrationTest {
 
     @BeforeEach
     void clearIsolatedDatabase() {
-        sql.execute("truncate table user_sessions, users cascade");
+        sql.execute("truncate table user_sessions, users");
     }
 
     @Test
@@ -75,7 +76,6 @@ class AccountServiceIT extends PostgresIntegrationTest {
     void operatorScriptRequiresMatchingAccountAndCanOnlyGrantTheFirstAdmin() throws Exception {
         UserProfileDto operator = register("operator");
         UserProfileDto member = register("member");
-        sql.update("update users set email = upper(email) where id = ?", operator.id());
         UUID operatorSession = auth.login(operator.login(), OLD_PASSWORD).sessionId();
         UUID memberSession = auth.login(member.login(), OLD_PASSWORD).sessionId();
         String script = "/tmp/grant-first-admin.sql";
@@ -84,7 +84,7 @@ class AccountServiceIT extends PostgresIntegrationTest {
 
         assertThat(grantFirstAdmin(script, operator, member.email())).isNotZero();
         assertThat(auth.validateSession(operatorSession).role()).isEqualTo(Role.PARTICIPANT);
-        assertThat(grantFirstAdmin(script, operator, operator.email())).isZero();
+        assertThat(grantFirstAdmin(script, operator, operator.email().toUpperCase(Locale.ROOT))).isZero();
         assertThat(auth.validateSession(operatorSession).role()).isEqualTo(Role.ADMIN);
         assertThat(grantFirstAdmin(script, operator, operator.email())).isNotZero();
         assertThat(grantFirstAdmin(script, member, member.email())).isNotZero();
@@ -97,6 +97,27 @@ class AccountServiceIT extends PostgresIntegrationTest {
                 "--dbname", DATABASE.getDatabaseName(), "-v", "account_id=" + account.id(),
                 "-v", "account_login=" + account.login(), "-v", "account_email=" + confirmedEmail,
                 "-f", script).getExitCode();
+    }
+
+    @Test
+    void disablingAccountRevokesSessionsAndReactivationRequiresFreshLogin() {
+        UserProfileDto account = register("alice");
+        UUID first = auth.login(account.login(), OLD_PASSWORD).sessionId();
+        UUID second = auth.login(account.login(), OLD_PASSWORD).sessionId();
+        sql.update("update users set is_active = false where id = ?", account.id());
+        assertThatThrownBy(() -> auth.login(account.login(), OLD_PASSWORD))
+                .isInstanceOf(InvalidCredentialsException.class);
+        assertThatThrownBy(() -> auth.validateSession(first)).isInstanceOf(InvalidSessionException.class);
+        assertThatThrownBy(() -> profiles.changeLogin(second, "newalice")).isInstanceOf(InvalidSessionException.class);
+        assertThat(sql.queryForObject("select count(*) from user_sessions where user_id = ? and is_active",
+                Long.class, account.id())).isZero();
+
+        sql.update("update users set is_active = true where id = ?", account.id());
+        for (UUID old : List.of(first, second)) {
+            assertThatThrownBy(() -> auth.validateSession(old)).isInstanceOf(InvalidSessionException.class);
+        }
+        UUID fresh = auth.login(account.login(), OLD_PASSWORD).sessionId();
+        assertThat(auth.validateSession(fresh).id()).isEqualTo(account.id());
     }
 
     @Test
