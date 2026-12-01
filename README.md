@@ -32,14 +32,19 @@ docker compose --profile app up -d --build
 
 ### 2. Uruchomienie backendu (Spring Boot)
 W pierwszym terminalu (w katalogu głównym repozytorium):
+
+**Tryb domyślny** (bez demonstracyjnego organizatora — anonimowe żądania nie otrzymują tożsamości ani ról):
 ```bash
 mvn spring-boot:run
 ```
+
+**Tryb demonstracyjny / deweloperski** (przed integracją z Modułem 1 — włącza `StubCurrentUserProvider` oraz `DevDataInitializer` z testowym organizatorem):
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=dev -Dspring-boot.run.arguments="--eduevent.dev.stub-auth=true"
+```
 *(Jeśli w systemie domyślna zmienna `JAVA_HOME` wskazuje na inną wersję Javy, w PowerShellu ustaw najpierw `$env:JAVA_HOME = 'C:\Program Files\Java\jdk-25.0.3'`.)*
 
-Przy starcie:
-- **Flyway** automatycznie wykona migracje z `src/main/resources/db/migration/` i utworzy pełny schemat bazy oraz początkowe kategorie,
-- **DevDataInitializer** automatycznie doda testowego organizatora w tabeli `users`, dzięki czemu API działa od razu bez logowania.
+Przy starcie **Flyway** automatycznie wykona migracje `V1` i `V2` z `src/main/resources/db/migration/`.
 
 Backend nasłuchuje na: `http://localhost:8080`
 
@@ -60,8 +65,15 @@ Po uruchomieniu backendu dostępna pod adresem:
 - http://localhost:8080/swagger-ui.html
 
 ## Testy automatyczne
+Backend (JUnit 5 + Mockito + MockMvc):
 ```bash
 mvn test
+```
+Frontend:
+```bash
+cd frontend
+npm test
+npm run build
 ```
 
 ## Dokumentacja
