@@ -1,6 +1,6 @@
 package pl.eduevent.users.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.http.HttpHeaders;
@@ -22,9 +22,9 @@ import pl.eduevent.users.api.UserNotFoundException;
 class AccountProblems {
     private static final String UNAUTHORIZED = "Wymagane są prawidłowe dane uwierzytelniające.";
     private static final String FORBIDDEN = "Brak uprawnień do operacji.";
-    private final ObjectMapper json;
+    private final JsonMapper json;
 
-    AccountProblems(ObjectMapper json) {
+    AccountProblems(JsonMapper json) {
         this.json = json;
     }
 

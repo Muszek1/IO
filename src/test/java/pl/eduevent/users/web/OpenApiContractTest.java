@@ -2,16 +2,16 @@ package pl.eduevent.users.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -42,7 +42,7 @@ class OpenApiContractTest {
         }
         Set<String> published = new HashSet<>();
         spec.required("paths").properties().forEach(path ->
-                path.getValue().fieldNames().forEachRemaining(method ->
+                path.getValue().propertyNames().forEach(method ->
                         published.add(method.toUpperCase(Locale.ROOT) + " " + path.getKey())));
 
         Set<String> registered = new HashSet<>();

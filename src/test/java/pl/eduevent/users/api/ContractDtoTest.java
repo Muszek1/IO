@@ -1,7 +1,7 @@
 package pl.eduevent.users.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ContractDtoTest {
-    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper json = new ObjectMapper();
     private final UUID userId = UUID.randomUUID();
 
     @Test
@@ -56,7 +56,7 @@ class ContractDtoTest {
     private void assertFields(Object dto, String... expected) {
         JsonNode node = json.valueToTree(dto);
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        names.addAll(node.propertyNames());
         assertThat(names).containsExactlyInAnyOrder(expected);
     }
 }

@@ -2,12 +2,12 @@
 
 Backend Modułu 1 systemu EduEvent, rozwijany w ramach przedmiotu Inżynieria Oprogramowania.
 
-![Java 21](https://img.shields.io/badge/Java-21-B45309?style=flat-square)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-2F6F38?style=flat-square)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-305D83?style=flat-square)
-![Hibernate](https://img.shields.io/badge/Hibernate-6.6-59666B?style=flat-square)
+![Java 25](https://img.shields.io/badge/Java-25-B45309?style=flat-square)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-2F6F38?style=flat-square)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-19-305D83?style=flat-square)
+![Hibernate](https://img.shields.io/badge/Hibernate-7.4-59666B?style=flat-square)
 ![Maven](https://img.shields.io/badge/Maven-3.9.11-9D2449?style=flat-square)
-![JUnit 5](https://img.shields.io/badge/JUnit-5-8A3A32?style=flat-square)
+![JUnit 6](https://img.shields.io/badge/JUnit-6-8A3A32?style=flat-square)
 ![Docker](https://img.shields.io/badge/Docker-local%20%26%20tests-17649E?style=flat-square)
 ![REST API](https://img.shields.io/badge/REST%20API-OpenAPI%203.1-476234?style=flat-square)
 
@@ -29,17 +29,17 @@ EduEvent to projekt systemu do zarządzania akademickimi wydarzeniami edukacyjny
 
 | Technologia | Wersja | Zastosowanie |
 |---|---|---|
-| Java | 21 | Aplikacja i kontrakty Java |
-| Spring Boot | 3.5.16 | Konfiguracja, Spring MVC i osadzony Tomcat |
-| Spring Security | 6.5.11 | Weryfikacja Bearer, autoryzacja i BCrypt |
-| Spring Data JPA | 3.5.13 | Repozytoria |
-| Hibernate ORM | 6.6.53.Final | Mapowanie encji i walidacja schematu |
-| PostgreSQL | 17.11 w ostatniej weryfikacji | Konta i sesje |
-| Flyway | 11.7.2 | Migracje schematu |
+| Java | 25 | Aplikacja i kontrakty Java |
+| Spring Boot | 4.2.0 | Konfiguracja, Spring MVC i osadzony Tomcat |
+| Spring Security | 7.2.0 | Weryfikacja Bearer, autoryzacja i BCrypt |
+| Spring Data JPA | 4.2.0 | Repozytoria |
+| Hibernate ORM | 7.4.15.Final | Mapowanie encji i walidacja schematu |
+| PostgreSQL | 19.0 w ostatniej weryfikacji | Konta i sesje |
+| Flyway | 12.11.0 | Migracje schematu |
 | Maven | 3.9.11 przez wrapper | Kompilacja, testy i pakowanie |
-| JUnit Jupiter | 5.12.2 | Testy jednostkowe i integracyjne |
-| Mockito | 5.17.0 | Izolacja zależności w testach |
-| Testcontainers | 1.21.4 | Izolowane bazy PostgreSQL w Dockerze |
+| JUnit Jupiter | 6.1.3 | Testy jednostkowe i integracyjne |
+| Mockito | 5.24.0 | Izolacja zależności w testach |
+| Testcontainers | 2.0.5 | Izolowane bazy PostgreSQL w Dockerze |
 | OpenAPI | 3.1.0 | Kontrakt HTTP |
 
 ## Architektura
@@ -86,7 +86,7 @@ docs/                         przewodnik integracyjny
 
 ## Szybki start
 
-**1. Wymagania.** Zainstaluj JDK 21, ustaw `JAVA_HOME` i zapewnij dostęp do PostgreSQL. Do uruchomienia lokalnej bazy z przykładu potrzebny jest Docker.
+**1. Wymagania.** Zainstaluj JDK 25, ustaw `JAVA_HOME` i zapewnij dostęp do PostgreSQL. Do uruchomienia lokalnej bazy z przykładu potrzebny jest Docker.
 **2. Baza danych.** Przygotuj bazę `eduevent` oraz konto z uprawnieniami do migracji schematu. Przykłady zakładają konto `eduevent_dev` i port `55432`. Przy istniejącej bazie podstaw właściwy JDBC URL i dane logowania.
 **3. Konfiguracja.** Ustaw zmienne środowiskowe w terminalu, z którego uruchomisz aplikację. Jeśli tworzysz nową bazę w Dockerze, wpisz wybrane dla niej hasło.
 
@@ -117,7 +117,7 @@ Jeśli korzystasz z istniejącej bazy, przejdź do punktu 4. Aby utworzyć bazę
 Następnie uruchom kontener i poczekaj na `accepting connections`.
 
 ```text
-docker run --name eduevent-pg-dev -d -p 127.0.0.1:55432:5432 -e POSTGRES_DB=eduevent -e POSTGRES_USER=eduevent_dev -e POSTGRES_PASSWORD postgres:17
+docker run --name eduevent-pg-dev -d -p 127.0.0.1:55432:5432 -e POSTGRES_DB=eduevent -e POSTGRES_USER=eduevent_dev -e POSTGRES_PASSWORD postgres:19-alpine
 docker exec eduevent-pg-dev pg_isready -h 127.0.0.1 -U eduevent_dev -d eduevent
 ```
 

@@ -20,10 +20,10 @@ Moduł 1 zarządza kontami, sesjami, własnym profilem i globalnymi rolami. Udos
 
 | Obszar | Wersje użyte w projekcie |
 |---|---|
-| Kompilacja | Java 21 (weryfikacja na JDK 21.0.2), Maven 3.9.11, Maven Wrapper 3.3.4 |
-| HTTP i bezpieczeństwo | Spring Boot 3.5.16, Spring MVC 6.2.19, Tomcat 10.1.55, Spring Security 6.5.11, Jackson Databind 2.21.4, OpenAPI 3.1.0 |
-| Persystencja | Spring Data JPA 3.5.13, Hibernate ORM 6.6.53.Final, Flyway 11.7.2, PostgreSQL JDBC 42.7.11, HikariCP 6.3.3 |
-| Weryfikacja | JUnit Jupiter 5.12.2, Mockito 5.17.0, Maven Surefire i Failsafe 3.5.6, Testcontainers 1.21.4, PostgreSQL 17.11 w obrazie `postgres:17` podczas ostatniego uruchomienia |
+| Kompilacja | Java 25 (weryfikacja na JDK 25.0.5), Maven 3.9.11, Maven Wrapper 3.3.4 |
+| HTTP i bezpieczeństwo | Spring Boot 4.2.0, Spring MVC 7.1.0, Tomcat 11.0.27, Spring Security 7.2.0, Jackson Databind 3.1.8, OpenAPI 3.1.0 |
+| Persystencja | Spring Data JPA 4.2.0, Hibernate ORM 7.4.15.Final, Flyway 12.11.0, PostgreSQL JDBC 42.7.14, HikariCP 7.1.0 |
+| Weryfikacja | JUnit Jupiter 6.1.3, Mockito 5.24.0, Maven Surefire i Failsafe 3.6.1, Testcontainers 2.0.5, PostgreSQL 19.0 w obrazie `postgres:19-alpine` podczas ostatniego uruchomienia |
 
 W modularnym monolicie React lub inny klient zewnętrzny komunikuje się przez HTTP. Współpracujące moduły w tej samej JVM wstrzykują `IAuth` i `IUserProfile`. Klasa `pl.eduevent.EduEventApplication` uruchamia aplikację, a skanowanie Spring obejmuje pakiety potomne `pl.eduevent`.
 
@@ -81,10 +81,10 @@ Profil i wpis administracyjny mają taki sam kształt JSON. Każde z sześciu p�
 {"id":"53b28be2-07c2-481a-9c89-0ba9e6972bf9","login":"anna.nowak","firstName":"Anna","lastName":"Nowak","email":"anna.nowak@example.org","role":"PARTICIPANT"}
 ```
 
-Błędy modułu mają typ `application/problem+json`. Klient opiera sterowanie na statusie HTTP. W odpowiedzi występują `type` (URI, domyślnie `about:blank`), `title` (tekst), `status` (liczba) i `detail` (tekst). `instance` to opcjonalna ścieżka dodawana przez MVC. Odpowiedzi 401 zawierają `WWW-Authenticate: Bearer`. Przykład odrzucenia sesji w filtrze:
+Błędy modułu mają typ `application/problem+json`. Klient opiera sterowanie na statusie HTTP. W odpowiedzi występują `title` (tekst), `status` (liczba) i `detail` (tekst). Spring 7 pomija `type`, co według RFC 9457 oznacza `about:blank`. Pola `type` i `instance` są opcjonalne. Odpowiedzi 401 zawierają `WWW-Authenticate: Bearer`. Przykład odrzucenia sesji w filtrze:
 
 ```json
-{"type":"about:blank","title":"Unauthorized","status":401,"detail":"Wymagane są prawidłowe dane uwierzytelniające."}
+{"detail":"Wymagane są prawidłowe dane uwierzytelniające.","status":401,"title":"Unauthorized"}
 ```
 
 Warto rozróżnić błędy kontraktowe od odpowiedzi infrastrukturalnych. Błędny typ treści dla operacji JSON może dać 415, a nieobsługiwane ścieżki lub metody mogą dać 404 lub 405, zależnie od dopasowania zabezpieczeń. Przy błędach frameworka, proxy i 5xx klient powinien tolerować inną strukturę lub brak JSON. Tekst `detail` jest komunikatem dla użytkownika, a jego treść nie jest identyfikatorem błędu.
@@ -473,7 +473,7 @@ Skrypt w transakcji blokuje tabelę, sprawdza brak administratora i wymaga dopas
 
 ## 8. Uruchomienie i konfiguracja
 
-Ustaw `JAVA_HOME` na zainstalowany JDK 21. Pierwsze użycie wrappera pobiera Maven 3.9.11 i zależności. Przygotuj lokalną bazę PostgreSQL. [README](../README.md#uruchomienie-lokalne) zawiera polecenia PowerShell do uruchomienia kontenera na porcie 55432. Po uruchomieniu bazy:
+Ustaw `JAVA_HOME` na zainstalowany JDK 25. Pierwsze użycie wrappera pobiera Maven 3.9.11 i zależności. Przygotuj lokalną bazę PostgreSQL. [README](../README.md#uruchomienie-lokalne) zawiera polecenia PowerShell do uruchomienia kontenera na porcie 55432. Po uruchomieniu bazy:
 
 ```powershell
 $env:DB_URL = 'jdbc:postgresql://127.0.0.1:55432/eduevent'
@@ -497,7 +497,7 @@ Na macOS i Linuksie zamień `.\mvnw.cmd` na `./mvnw`. Pobierz OpenAPI z `http://
 
 ## 9. Testy i stan implementacji
 
-Ponowne `.\mvnw.cmd -B -ntp clean verify` wykonane 30 listopada 2026 na JDK 21.0.2 zakończyło się `BUILD SUCCESS`. **68 testów Surefire i 18 integracyjnych Failsafe, łącznie 86.** Brak niepowodzeń, błędów i pominięć. Testy integracyjne korzystały z izolowanych kontenerów PostgreSQL. Wymagania poniżej są zrealizowane w zakresie Modułu 1, a WF-07 opisuje dostępne kontrakty. Raporty lądują w `target/surefire-reports` i `target/failsafe-reports`.
+Ponowne `./mvnw -B -ntp clean verify` wykonane 1 grudnia 2026 na JDK 25.0.5 po migracji na Spring Boot 4.2.0 zakończyło się `BUILD SUCCESS`. **68 testów Surefire i 18 integracyjnych Failsafe, łącznie 86.** Brak niepowodzeń, błędów i pominięć. Testy integracyjne korzystały z izolowanych kontenerów PostgreSQL. Wymagania poniżej są zrealizowane w zakresie Modułu 1, a WF-07 opisuje dostępne kontrakty. Raporty lądują w `target/surefire-reports` i `target/failsafe-reports`.
 
 | Wymaganie | Realizacja | Wybrane testy regresji |
 |---|---|---|
@@ -517,7 +517,7 @@ Ponowne `.\mvnw.cmd -B -ntp clean verify` wykonane 30 listopada 2026 na JDK 21.0
 
 | Obszar | Stan bieżący | Decyzja dla architektów |
 |---|---|---|
-| Docelowy PostgreSQL | Integrację zweryfikowano na kontenerach PostgreSQL 17.11, z konfiguracją przez env. | Wybrać wersję, instancję, schemat, uprawnienia, sposób migracji i zarządzanie sekretami. |
+| Docelowy PostgreSQL | Integrację zweryfikowano na kontenerach PostgreSQL 19.0, z konfiguracją przez env. | Wybrać wersję, instancję, schemat, uprawnienia, sposób migracji i zarządzanie sekretami. |
 | Wspólny monolit | `EduEventApplication` uruchamia Moduł 1 i jego komponenty. | Ustalić główną konfigurację aplikacji, skanowanie komponentów, encji i repozytoriów oraz kolejność łańcuchów Security. Potwierdzić ścieżki zewnętrzne, origin i konfigurację proxy lub gatewaya. |
 | Tabele i Flyway | `users`, `user_sessions`, migracja `V1`. | Potwierdzić nazwy i numerację we wspólnej historii migracji. Rozstrzygnąć politykę FK między modułami przed tworzeniem ich tabel. |
 | Transport sesji | Jeden nagłówek Bearer z nieprzezroczystym UUID. | Potwierdzić transport docelowy i sposób bezpiecznego odtwarzania sesji klienta. Zmianę transportu uzgodnić wspólnie z konfiguracją CSRF i CORS. |
