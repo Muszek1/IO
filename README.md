@@ -166,7 +166,7 @@ JUnit i Mockito sprawdzają logikę domeny i serwisów. Testy integracyjne korzy
 | Dokument | Od czego zacząć |
 |---|---|
 | [Przewodnik techniczny i integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md) | Frontend — REST, React i sesje. Moduły 2–8 — kontrakty Java. Integracja systemu — baza i konfiguracja. |
-| [Wymagania Modułu 1 i odniesienia do UML](module1-implementation-notes.md#pokrycie-wymagań) | Mapa wymagań, kodu i testów. Źródłowa specyfikacja `docs/MODULE_1_SPEC.md` jest materiałem lokalnym. |
+| [Wymagania Modułu 1 i testy](docs/MODULE_1_INTEGRATION_GUIDE.md#9-testy-i-stan-implementacji) | Mapa wymagań, kodu i testów. Źródłowa specyfikacja `docs/MODULE_1_SPEC.md` jest materiałem lokalnym. |
 | [Raport postępu implementacji](docs/IMPLEMENTATION_PROGRESS.md) | Etapy, decyzje i wyniki weryfikacji |
 | [OpenAPI](src/main/resources/static/openapi/module-1.yaml) | Kontrakt HTTP do importu w narzędziach API |
 

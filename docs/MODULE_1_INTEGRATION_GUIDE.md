@@ -16,25 +16,35 @@
 
 ## 1. Zakres i architektura
 
-Moduł 1 zarządza kontami, sesjami, własnym profilem i globalnymi rolami. Udostępnia też minimalne dane kont na potrzeby pozostałych modułów. Przewodnik opisuje backend na gałęzi `Modul1`, commit `6719efb`. Sześć etapów implementacji ukończono. Podłączenie docelowej bazy i dołączenie pozostałych modułów są pracami integracyjnymi.
+Moduł 1 zarządza kontami, sesjami, własnym profilem i globalnymi rolami. Udostępnia też minimalne dane kont na potrzeby pozostałych modułów. Przewodnik jest główną dokumentacją powykonawczą backendu na gałęzi `Modul1`, którego implementację ukończono w commicie `6719efb`. Podłączenie docelowej bazy i dołączenie pozostałych modułów są pracami integracyjnymi.
 
-Stos obejmuje Java 21, Maven Wrapper 3.9.11, Spring Boot 3.5.16 z osadzonym Tomcatem, Spring MVC, Spring Security 6.5.11, Jackson 2, Spring Data JPA 3.5.13, Hibernate ORM 6.6.53.Final, Flyway 11.7.2, PostgreSQL JDBC 42.7.11 i OpenAPI 3.1. Testy korzystają z JUnit Jupiter 5.12.2, Mockito 5.17.0, Testcontainers 1.21.4 i obrazu `postgres:17`.
+| Obszar | Wersje użyte w projekcie |
+|---|---|
+| Kompilacja | Java 21 (weryfikacja na JDK 21.0.2), Maven 3.9.11, Maven Wrapper 3.3.4 |
+| HTTP i bezpieczeństwo | Spring Boot 3.5.16, Spring MVC 6.2.19, Tomcat 10.1.55, Spring Security 6.5.11, Jackson Databind 2.21.4, OpenAPI 3.1.0 |
+| Persystencja | Spring Data JPA 3.5.13, Hibernate ORM 6.6.53.Final, Flyway 11.7.2, PostgreSQL JDBC 42.7.11, HikariCP 6.3.3 |
+| Weryfikacja | JUnit Jupiter 5.12.2, Mockito 5.17.0, Maven Surefire i Failsafe 3.5.6, Testcontainers 1.21.4, PostgreSQL 17.11 w obrazie `postgres:17` podczas ostatniego uruchomienia |
 
 W modularnym monolicie React lub inny klient zewnętrzny komunikuje się przez HTTP. Współpracujące moduły w tej samej JVM wstrzykują `IAuth` i `IUserProfile`. Klasa `pl.eduevent.EduEventApplication` uruchamia aplikację, a skanowanie Spring obejmuje pakiety potomne `pl.eduevent`.
 
 | Pakiet pod `pl.eduevent.users` | Odpowiedzialność |
 |---|---|
 | `api` | Publiczne interfejsy, DTO, `Role` i wyjątki dla innych modułów |
-| `application` | `AuthService` i `UserService` implementują interfejsy, autoryzują operacje i wyznaczają transakcje |
-| `domain` | `User`, `Session`, `UserValidation`, `PasswordHasher` |
+| `application` | `AuthService` implementuje `IAuth` i zarządza sesjami. `UserService` implementuje `IUserProfile` i egzekwuje dostęp do profilu oraz operacji administratora. Oba wyznaczają granice transakcji. |
+| `domain` | `User` przechowuje stan konta i jego reguły zmian. `Session` sprawdza ważność i przechowuje stan sesji. `UserValidation` normalizuje i waliduje dane. `PasswordHasher` opakowuje haszowanie i weryfikację hasła. |
 | `port` | Wewnętrzne `UserRepository` i `SessionRepository` |
 | `infrastructure.persistence` | Encje i repozytoria JPA, adaptery oraz `PersistenceMapper` |
 | `infrastructure.security` | `AccountSecurityConfiguration` dostarcza zegar UTC i hasher |
-| `web` | Kontrolery, `AccountHttpSecurity`, `BearerSessionFilter`, deserializacja JSON i `AccountProblems` |
+| `web` | `AuthController`, `ProfileController` i `AdminController` obsługują HTTP. `AccountHttpSecurity` ogranicza reguły do tras modułu, `BearerSessionFilter` waliduje nagłówek i sesję, a `SessionPrincipal` reprezentuje konto oraz sesję na potrzeby żądania. `AccountJsonConfiguration` konfiguruje ścisłą deserializację DTO modułu, a `AccountProblems` mapuje błędy na `ProblemDetail`. |
 
-W UML sesja była wejściem używanym wewnątrz operacji. Kontrakty chronione przyjmują teraz jawny `sessionId`, a operacje własnego profilu ustalają konto samodzielnie. Modele domenowe pozostają wewnętrzne, a API zwraca DTO. Czas sesji jest typu `Instant`. Diagramowy port IPersistence realizują dwa porty repozytoriów. Gość to stan niezalogowany, a role konta mają trzy wartości. Kalendarz pobiera tożsamość z Modułu 1, a dane wydarzeń z modułów odpowiedzialnych za wydarzenia i zapisy.
+### Decyzje względem UML
 
-Materiały uzupełniające obejmują [README](../README.md), [decyzje względem UML i mapę testów](../module1-implementation-notes.md), [dziennik postępu](IMPLEMENTATION_PROGRESS.md) oraz lokalne materiały wejściowe [specyfikację Modułu 1](MODULE_1_SPEC.md), [polecenie implementacyjne](CODEX_PROMPT.md) i [ogólną specyfikację EduEvent](IO_lab_2026-2027_Projekt-EduEvent.md). Źródłem kontraktu HTTP jest [OpenAPI](../src/main/resources/static/openapi/module-1.yaml).
+- Sekwencja administracyjna ze slajdu 11 używa sesji wewnątrz operacji. Kontrakty chronione przyjmują jawny `sessionId`. Własny profil wynika z sesji, a parametr `userId` przy zmianie roli wskazuje konto docelowe.
+- Gość ze slajdu 4 jest aktorem niezalogowanym. Enum konta ma trzy wartości z diagramu klas. Domena udostępnia `User.changeRole`, a autoryzację, w tym ponowne przypisanie tej samej roli, obsługuje serwis.
+- Publiczne kontrakty używają DTO, a modele domenowe pozostają wewnętrzne. Porty repozytoriów zwracają `Optional` dla pojedynczych odczytów, a niepowodzenia operacji sygnalizują typowane wyjątki. Diagramowy `IPersistence` realizują `UserRepository`, `SessionRepository` i ich adaptery.
+- Czas sesji to `Instant` zgodny z UTC. Slajdy modułu 6 i 14 oraz slajdy architektury 26 i 28 doprecyzowują granice integracji. Lista obecności korzysta z nazwisk wybranych kont. Kalendarz pobiera tożsamość z Modułu 1, a dane wydarzeń z modułów odpowiedzialnych za wydarzenia i zapisy.
+
+Materiały uzupełniające obejmują [README](../README.md), [dziennik postępu](IMPLEMENTATION_PROGRESS.md) i [kontrakt HTTP OpenAPI](../src/main/resources/static/openapi/module-1.yaml). Lokalne materiały wejściowe w `docs/` to `MODULE_1_SPEC.md`, `CODEX_PROMPT.md` oraz `IO_lab_2026-2027_Projekt-EduEvent.md`.
 
 ## 2. REST API
 
@@ -416,8 +426,7 @@ profiles.changeUserRole(adminSessionId, targetUserId, Role.ORGANIZER);
 - **Cykl życia.** Rejestracja tworzy konto z rolą `PARTICIPANT`. Poprawne logowanie zapisuje aktywną sesję z `UUID.randomUUID()`, właścicielem i dwiema datami. Jest to przechowywane w bazie poświadczenie typu Bearer. Może istnieć wiele aktywnych sesji tego samego konta.
 - **Ważność.** Zegar UTC i `Instant` wyznaczają przedział `createdAt <= now < expiresAt`. Domyślnie trwa 24 godziny. `SESSION_TTL` jest wczytywane przy starcie i dotyczy nowych sesji. Czas utworzenia i TTL mają precyzję mikrosekund. Odczyt nie wydłuża sesji. Wylogowanie zmienia flagę tylko przedstawionej sesji. Zmiana hasła unieważnia wszystkie aktywne sesje konta w tej samej transakcji co zmiana hasha.
 - **Autoryzacja.** Łańcuch Spring Security obejmuje trasy Modułu 1. Filtr sprawdza Bearer i przypisuje rolę z aktualnego konta. Serwisy ponownie egzekwują kontrolę również dla bezpośrednich wywołań Java. Operacje własnego profilu biorą właściciela z sesji, a lista kont i zmiana roli wymagają aktualnego ADMIN. Sesja przechowuje właściciela, a nie kopię roli. Administrator może zmienić własną rolę, a kod nie wymusza zachowania ostatniego administratora.
-- **Hasła i dane.** Spring Security `BCryptPasswordEncoder` używa kosztu 12 i soli dla każdego hasha. Logowanie dla poprawnie sformatowanego, nieznanego loginu korzysta z hasha zastępczego, a błędy danych logowania mają wspólną odpowiedź. Reguły wejścia stosuje `UserValidation`, a adapter JSON wymaga zgodności pól. Login i e-mail po normalizacji podlegają ograniczeniom UNIQUE. Zapis po kolizji w PostgreSQL rozpoznaje SQLSTATE 23505 i nazwy ograniczeń loginu/e-maila oraz zwraca konflikt.
-- **Współbieżność.** Logowanie, zmiana hasła, wylogowanie i edycja konta synchronizują się na blokadzie wiersza konta. Operacje zapisu ponownie sprawdzają sesję po uzyskaniu blokady. Odczyt autoryzacyjny ponownie sprawdza sesję po pobraniu roli. Przy zmianie roli serwis blokuje konta w kolejności UUID, po czym potwierdza sesję i rolę wywołującego. Zmiana hasha wycofuje się po błędzie odwołania sesji.
+- **Hasła i dane.** Spring Security `BCryptPasswordEncoder` używa kosztu 12 i soli dla każdego hasha. Logowanie dla poprawnie sformatowanego, nieznanego loginu korzysta z hasha zastępczego, a błędy danych logowania mają wspólną odpowiedź. Reguły wejścia stosuje `UserValidation`, a adapter JSON wymaga zgodności pól. Login i e-mail po normalizacji podlegają ograniczeniom UNIQUE.
 - **Ujawnianie danych.** DTO jawnie ograniczają pola. Odpowiedź na logowanie zawiera token, zaś profil i lista kont nie zawierają danych sesji ani hashy. Pola haseł w żądaniach Jackson są tylko do odczytu z JSON przez serwer (`WRITE_ONLY` z perspektywy serializacji). Reprezentacje diagnostyczne żądań haseł, `SessionDto` i `SessionPrincipal` pomijają sekrety. Konfiguracja JDBC ogranicza szczegóły błędów PostgreSQL.
 
 Implementacja używa serwerowej sesji w bazie i stateless po stronie Spring Security. Zakres nie obejmuje JWT, tokenów odświeżania, blokady logowania, weryfikacji e-maila ani okresowego usuwania sesji. Dla przyszłego wdrożenia ustal TLS, ochronę nagłówków i danych w logach, zakres dostępu do tabel sesji, zarządzanie sekretami i retencję rekordów. To ustalenia infrastrukturalne.
@@ -434,6 +443,14 @@ Migracja [V1__create_users_and_sessions.sql](../src/main/resources/db/migration/
 Jedno konto ma zero lub więcej sesji, każda sesja ma jednego właściciela. `UserEntity` mapuje rolę przez `EnumType.STRING`, a `SessionEntity` mapuje właściciela jako pole UUID bez asocjacji encji. Hibernate używa `Instant` z konfiguracją UTC. `JpaUserRepository` i `JpaSessionRepository` są wewnętrznymi repozytoriami Spring Data. Adaptery implementują porty, odwzorowują encje przez `PersistenceMapper` i kontrolują odczyty z blokadą, operacje zapisu oraz zbiorcze unieważnienie sesji. Przy starcie Flyway migruje schemat, a Hibernate uruchamia `ddl-auto=validate` z wyłączonym open-in-view.
 
 Inne moduły przechowują `UUID` konta (w PostgreSQL `uuid`). Nie przechowują UUID sesji jako FK do użytkownika. ID jest stabilne przy zmianie loginu, e-maila i roli. Pobierają aktualną nazwę i kontakt przez publiczne kontrakty. Ewentualne klucze obce między modułami wymagają uzgodnienia zarządzania wspólnym schematem. Migracja Modułu 1 definiuje wyłącznie własne tabele i FK sesji.
+
+### Transakcje, integralność i współbieżność
+
+- `AuthService` i `UserService` wyznaczają transakcje na granicy operacji aplikacyjnych. Walidacja sesji i metody odczytu profilu, katalogu i listy kont są oznaczone `readOnly = true`. Metody adaptera pobierające konto z blokadą wymagają już otwartej transakcji (`Propagation.MANDATORY`).
+- `JpaUserRepository` używa `PESSIMISTIC_WRITE` przy wyszukiwaniu konta po loginie lub UUID. Logowanie, zmiana hasła, wylogowanie i edycja konta synchronizują się na tym samym wierszu. Operacje zapisu wymagające sesji sprawdzają ją ponownie po uzyskaniu blokady. Przy zmianie roli dwóch różnych kont serwis pozyskuje blokady według kolejności UUID i sprawdza ponownie uprawnienia po zablokowaniu konta wywołującego.
+- Adapter odłącza encję od kontekstu persystencji po mapowaniu na domenę, aby kolejny odczyt nie zwrócił starego obiektu zarządzanego przez Hibernate. Walidacja ponownie sprawdza sesję po odczycie roli, bo w `READ COMMITTED` unieważnienie może zatwierdzić się między odczytami.
+- Wstępny odczyt loginu lub adresu pomaga wykryć konflikt, a o wyniku współbieżnego zapisu rozstrzyga PostgreSQL. `UserRepositoryAdapter` wykonuje `saveAndFlush` w transakcji, dzięki czemu błąd ograniczenia jest dostępny w adapterze. SQLSTATE `23505` dla `uq_users_login` lub `uq_users_email` daje `AccountConflictException` (HTTP 409).
+- Zapis nowego hasha i zbiorcze unieważnienie sesji tworzą jedną transakcję. Błąd unieważnienia wycofuje zmianę hasła. Test `AccountServiceIT.loginWaitingForPasswordRotationRechecksTheUpdatedHash` sprawdza, czy opóźnione logowanie odrzuci stare hasło. Synchronizację testu potwierdza rzeczywista kolejka blokad PostgreSQL odczytana przez `pg_blocking_pids`.
 
 ### Podłączenie docelowej bazy
 
@@ -480,21 +497,21 @@ Na macOS i Linuksie zamień `.\mvnw.cmd` na `./mvnw`. Pobierz OpenAPI z `http://
 
 ## 9. Testy i stan implementacji
 
-Ponowne `.\mvnw.cmd -B -ntp clean verify` wykonane 30 listopada 2026 na JDK 21.0.2 zakończyło się `BUILD SUCCESS`. **68 testów Surefire i 18 integracyjnych Failsafe, łącznie 86.** Brak niepowodzeń, błędów i pominięć. Testy integracyjne korzystały z izolowanych kontenerów PostgreSQL. Raporty lądują w `target/surefire-reports` i `target/failsafe-reports`.
+Ponowne `.\mvnw.cmd -B -ntp clean verify` wykonane 30 listopada 2026 na JDK 21.0.2 zakończyło się `BUILD SUCCESS`. **68 testów Surefire i 18 integracyjnych Failsafe, łącznie 86.** Brak niepowodzeń, błędów i pominięć. Testy integracyjne korzystały z izolowanych kontenerów PostgreSQL. Wymagania poniżej są zrealizowane w zakresie Modułu 1, a WF-07 opisuje dostępne kontrakty. Raporty lądują w `target/surefire-reports` i `target/failsafe-reports`.
 
-| Wymaganie | Stan i główna weryfikacja |
-|---|---|
-| WF-01 — rejestracja | Zrealizowane. `AuthServiceTest`, `AccountHttpIT`, `PersistenceIT` sprawdzają rejestrację, format i konflikty danych. |
-| WF-02 — logowanie i wylogowanie | Zrealizowane. `AuthServiceTest`, `SessionTest`, `AccountHttpIT` sprawdzają sesje, odrzucenie danych i odwołanie tokena. |
-| WF-03 — własny profil i login | Zrealizowane. `UserServiceTest` i `AccountHttpIT` sprawdzają zakres własnego konta i zmiany danych. |
-| WF-04 — zmiana hasła | Zrealizowane. `AccountServiceIT` i `AccountHttpIT` sprawdzają odrzucenia, odwołanie sesji, rollback i współbieżne logowanie. |
-| WF-05 — administracja | Zrealizowane. `UserServiceTest`, `AccountServiceIT` i `AccountHttpIT` sprawdzają role, listę kont, zmianę roli i inicjalizację przez psql. |
-| WF-06 — autoryzacja | Zrealizowane. `BearerSessionFilterTest`, `AuthServiceTest` i `AccountHttpIT` sprawdzają format poświadczenia, bieżącą rolę i odrzucenie nieważnej sesji. |
-| WF-07 — integracja modułów | Zrealizowane na poziomie kontraktów Modułu 1. `AccountServiceIT` i `ContractDtoTest` sprawdzają operacje katalogowe i kształt DTO. |
-| WNF-01 — haszowanie haseł | Zrealizowane. `PasswordHasherTest` i `ContractDtoTest` sprawdzają hashowanie z solą i brak haseł w zwracanych danych. |
-| WNF-02 — walidacja | Zrealizowane. `UserValidationTest`, `AccountHttpIT` i `PersistenceIT` sprawdzają walidację, mapowanie i integralność danych. |
+| Wymaganie | Realizacja | Wybrane testy regresji |
+|---|---|---|
+| WF-01 Rejestracja | `AuthService.register` normalizuje dane, sprawdza ich unikalność i zapisuje uczestnika. | `AuthServiceTest.registrationPersistsCanonicalParticipantWithPasswordHashAndNoSession`, `PersistenceIT.concurrentInsertsProduceOneAccountAndOneTypedConflict` |
+| WF-02 Logowanie i wylogowanie | `AuthService` weryfikuje hasło, zapisuje sesję serwerową i unieważnia sesję przedstawioną przy wylogowaniu. | `AuthServiceTest.invalidCredentialsGiveOneGenericErrorAndNeverCreateASession`, `AuthServiceTest.logoutInvalidatesOnlyPresentedSession`, `SessionTest.validFromCreationUntilExclusiveExpiry` |
+| WF-03 Własny profil i login | `UserService` ustala właściciela z aktywnej sesji i stosuje reguły zmian w `User`. | `UserServiceTest.eachRoleEditsOnlyItsOwnProfileAndCanRetainUnchangedIdentifiers`, `AccountHttpIT.editsAreScopedToSessionOwnerAndLogoutRevokesPresentedToken` |
+| WF-04 Zmiana hasła | `UserService.changePassword` sprawdza stare hasło, zapisuje nowy skrót i odwołuje sesje właściciela. | `AccountHttpIT.passwordRotationChecksOldPasswordAndRevokesEveryOwnerSession`, `AccountServiceIT.sessionWriteFailureRollsBackPasswordChange` |
+| WF-05 Administracja | `UserService.getAllUsers` i `changeUserRole` wymagają aktualnej roli ADMIN. | `UserServiceTest.requiresAdministratorBeforeListingOrLookingUpTarget`, `AccountServiceIT.existingSessionGainsAndLosesAdminAccessImmediately` |
+| WF-06 Kontrola dostępu | `AuthService.validateSession` pobiera aktualną rolę konta. `BearerSessionFilter` uwierzytelnia wywołanie HTTP, a serwisy sprawdzają uprawnienia także dla wywołań Java. | `AccountHttpIT.guestsCannotUseAnyProtectedOperationAndOnlyAnActiveBearerAuthenticates`, `UserServiceTest.everyDirectProtectedOperationRejectsMissingSession` |
+| WF-07 Integracja modułów | `IAuth` dostarcza tożsamość i rolę. `IUserProfile` udostępnia profil, dane nazwiskowe, kontakt oraz listę administracyjną przez odrębne operacje. | `AccountServiceIT.directoryViewsReturnCurrentNamesAndContactsForRequestedIds`, `ContractDtoTest.directoryViewsContainOnlyDataNeededByTheirConsumers` |
+| WNF-01 Ochrona haseł | `PasswordHasher` używa BCrypt z kosztem 12 i losową solą. Żądania przyjmują hasło wyłącznie do zapisu, a odpowiedzi profilu i listy zawierają jawnie określone pola. | `PasswordHasherTest.independentlySaltsHashesAndVerifiesExactInput`, `ContractDtoTest.registrationAcceptsPasswordWithoutSerializingOrPrintingIt` |
+| WNF-02 Walidacja | `UserValidation` stosuje te same reguły dla wywołań Java i HTTP. `AccountJsonConfiguration` sprawdza kształt i typy pól żądania. Migracja wymusza integralność referencyjną, unikalność i dopuszczalne role. | `UserValidationTest.passwordsKeepWhitespaceAndAreBoundedInCodePointsAndUtf8Bytes`, `PersistenceIT.databaseRejectsUnknownRolesAndNoncanonicalIdentity`, `AccountHttpIT.adminChangesTakeEffectOnExistingSessionsAndNumericRolesAreRejected` |
 
-`OpenApiContractTest` porównuje dziewięć par metoda–ścieżka i kody sukcesu z kontrolerami oraz rozwiązywalność odwołań w YAML. `AccountHttpIT` sprawdza też publikację OpenAPI i odpowiedź 401 przez rzeczywisty port osadzonego Tomcata. Historia sześciu etapów znajduje się w [dzienniku postępu](IMPLEMENTATION_PROGRESS.md).
+`OpenApiContractTest.documentsEveryModuleRouteAndResolvesEveryReference` porównuje dziewięć par metoda–ścieżka i kody sukcesu z kontrolerami oraz rozwiązywalność odwołań w YAML. `AccountHttpIT` sprawdza też publikację OpenAPI i odpowiedź 401 przez rzeczywisty port osadzonego Tomcata. Historia sześciu etapów znajduje się w [dzienniku postępu](IMPLEMENTATION_PROGRESS.md).
 
 ## 10. Otwarte kwestie integracyjne
 

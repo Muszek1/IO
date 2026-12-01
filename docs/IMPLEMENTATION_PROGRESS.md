@@ -30,4 +30,4 @@ Gałąź robocza `Modul1`. Punktem wyjścia był commit `36e4fe3`, dokumentacja 
 
 ## Uruchomienie po przejęciu projektu
 
-Wymagania, konfiguracja env, migracja, procedura pierwszego administratora i przykłady klientów są w [README](../README.md). [Notatki implementacyjne](../module1-implementation-notes.md) wiążą wymagania z kodem i testami oraz opisują otwarte uzgodnienia z architektami. Weryfikacja całego modułu wymaga JDK 21 i działającego Dockera.
+Wymagania, konfiguracja env, migracja, procedura pierwszego administratora i przykłady klientów są w [README](../README.md). [Sekcje przewodnika integracyjnego](MODULE_1_INTEGRATION_GUIDE.md) wiążą wymagania z kodem i testami oraz opisują otwarte uzgodnienia z architektami. Weryfikacja całego modułu wymaga JDK 21 i działającego Dockera.
