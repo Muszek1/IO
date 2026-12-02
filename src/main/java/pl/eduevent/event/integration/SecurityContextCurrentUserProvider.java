@@ -30,7 +30,8 @@ public class SecurityContextCurrentUserProvider implements CurrentUserProvider {
             return Optional.empty();
         }
         try {
-            return Optional.of(UUID.fromString(name));
+            UUID id = UUID.fromString(name);
+            return id.toString().equalsIgnoreCase(name) ? Optional.of(id) : Optional.empty();
         } catch (IllegalArgumentException ignored) {
             return Optional.empty();
         }
@@ -39,7 +40,7 @@ public class SecurityContextCurrentUserProvider implements CurrentUserProvider {
     @Override
     public boolean isAdmin() {
         Authentication authentication = getAuthenticated();
-        return authentication != null && hasRole(authentication, "ROLE_ADMIN");
+        return authentication != null && getCurrentUserId().isPresent() && hasRole(authentication, "ROLE_ADMIN");
     }
 
     @Override
@@ -48,7 +49,7 @@ public class SecurityContextCurrentUserProvider implements CurrentUserProvider {
         if (authentication == null) {
             return false;
         }
-        return hasRole(authentication, "ROLE_ORGANIZER") || hasRole(authentication, "ROLE_ADMIN");
+        return getCurrentUserId().isPresent() && (hasRole(authentication, "ROLE_ORGANIZER") || hasRole(authentication, "ROLE_ADMIN"));
     }
 
     private Authentication getAuthenticated() {

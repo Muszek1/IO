@@ -1,5 +1,7 @@
 package pl.eduevent.event.controller;
 
+import org.springframework.context.annotation.Profile;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,6 +28,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@Profile("!standalone")
 @RequestMapping("/api/events")
 @Tag(name = "Events", description = "Moduł 2: Zarządzanie cyklem życia wydarzeń")
 public class EventController {

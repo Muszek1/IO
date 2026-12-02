@@ -67,3 +67,18 @@ test('rzuca ApiError ze statusem i fieldErrors przy błędzie 400/403', async ()
     }
   );
 });
+
+test('używa tokena ze wspólnej sesji i przekazuje błąd ProblemDetail', async () => {
+  const mockFetch = async (url, options) => {
+    assert.equal(url, '/api/events/my');
+    assert.equal(options.headers.Authorization, 'Bearer shared-session');
+    return {
+      ...jsonResponse(401, { detail: 'Sesja wygasła' }),
+      headers: { get: () => 'application/problem+json' }
+    };
+  };
+  const withSession = (operation) => operation('shared-session');
+  const api = createEventsApi('/api', mockFetch, () => ({}), withSession);
+
+  await assert.rejects(api.getMyEvents(), { status: 401, message: 'Sesja wygasła' });
+});

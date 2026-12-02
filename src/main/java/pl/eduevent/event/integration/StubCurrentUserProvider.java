@@ -19,7 +19,7 @@ import java.util.UUID;
  * Gdy żądanie jest anonimowe, zwraca testowego organizatora do pracy ze Swaggerem / UI bez Modułu 1.
  */
 @Component
-@Profile("dev")
+@Profile("dev & !standalone")
 @ConditionalOnProperty(name = "eduevent.dev.stub-auth", havingValue = "true")
 public class StubCurrentUserProvider implements CurrentUserProvider {
 
@@ -40,7 +40,8 @@ public class StubCurrentUserProvider implements CurrentUserProvider {
                 return Optional.empty();
             }
             try {
-                return Optional.of(UUID.fromString(name));
+                UUID id = UUID.fromString(name);
+                return id.toString().equalsIgnoreCase(name) ? Optional.of(id) : Optional.empty();
             } catch (IllegalArgumentException ignored) {
                 return Optional.empty();
             }
@@ -51,7 +52,7 @@ public class StubCurrentUserProvider implements CurrentUserProvider {
     @Override
     public boolean isAdmin() {
         Authentication authentication = getAuthenticated();
-        return authentication != null && hasRole(authentication, "ROLE_ADMIN");
+        return authentication != null && getCurrentUserId().isPresent() && hasRole(authentication, "ROLE_ADMIN");
     }
 
     @Override
@@ -60,7 +61,7 @@ public class StubCurrentUserProvider implements CurrentUserProvider {
         if (authentication == null) {
             return true;
         }
-        return hasRole(authentication, "ROLE_ORGANIZER") || hasRole(authentication, "ROLE_ADMIN");
+        return getCurrentUserId().isPresent() && (hasRole(authentication, "ROLE_ORGANIZER") || hasRole(authentication, "ROLE_ADMIN"));
     }
 
     private Authentication getAuthenticated() {

@@ -24,9 +24,10 @@ export class ApiError extends Error {
 export function createEventsApi(
   baseUrl = DEFAULT_API_BASE_URL,
   fetchImpl = fetch,
-  getHeaders = () => authHeadersProvider()
+  getHeaders = () => authHeadersProvider(),
+  withSession = (operation) => operation()
 ) {
-  async function request(path, options = {}) {
+  async function send(path, options, sessionId) {
     let response;
     try {
       response = await fetchImpl(`${baseUrl}${path}`, {
@@ -35,6 +36,7 @@ export function createEventsApi(
         headers: {
           'Content-Type': 'application/json',
           ...(getHeaders() || {}),
+          ...(sessionId ? { Authorization: `Bearer ${sessionId}` } : {}),
           ...(options.headers || {})
         }
       });
@@ -50,20 +52,22 @@ export function createEventsApi(
     }
 
     const contentType = response.headers.get('content-type') || '';
-    const data = contentType.includes('application/json')
+    const data = (contentType.includes('application/json') || contentType.includes('+json'))
       ? await response.json()
       : null;
 
     if (!response.ok) {
       throw new ApiError(
         response.status,
-        data?.message || `Błąd HTTP ${response.status}`,
+        data?.message || data?.detail || `Błąd HTTP ${response.status}`,
         data?.fieldErrors || {}
       );
     }
 
     return data;
   }
+
+  const request = (path, options = {}) => withSession((sessionId) => send(path, options, sessionId));
 
   return {
     getCategories: () => request('/categories'),

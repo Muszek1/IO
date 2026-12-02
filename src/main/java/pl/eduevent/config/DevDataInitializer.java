@@ -19,7 +19,7 @@ import java.util.UUID;
  */
 @Slf4j
 @Component
-@Profile("dev")
+@Profile("dev & !standalone")
 @ConditionalOnProperty(name = "eduevent.dev.stub-auth", havingValue = "true")
 public class DevDataInitializer implements ApplicationRunner {
 

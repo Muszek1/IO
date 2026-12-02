@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { eventsApi } from '../api/eventsApi.js';
+import { createEventsApi } from '../api/eventsApi.js';
+import { useAuth } from '../auth/AuthProvider.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import EventFormModal from '../components/EventFormModal.jsx';
 import EventDetailsModal from '../components/EventDetailsModal.jsx';
@@ -12,6 +13,8 @@ const STATUS_FILTERS = [
 ];
 
 export default function EventsPage() {
+  const { withSession } = useAuth();
+  const eventsApi = useMemo(() => createEventsApi(undefined, undefined, undefined, withSession), [withSession]);
   const [events, setEvents] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,7 +43,7 @@ export default function EventsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [eventsApi]);
 
   useEffect(() => {
     loadData();
@@ -149,30 +152,13 @@ export default function EventsPage() {
   };
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="container topbar-inner">
-          <div>
-            <div className="brand-row">
-              <span className="brand-logo">EduEvent</span>
-              <span className="module-pill">Moduł 2 · Panel Organizatora</span>
-            </div>
-            <p className="subtitle">
-              Zarządzanie cyklem życia akademickich wydarzeń edukacyjnych i
-              naukowych
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handleOpenCreate}
-          >
-            + Nowe wydarzenie
-          </button>
-        </div>
-      </header>
-
-      <main className="container main-content">
+    <>
+      <div className="toolbar">
+        <h1>Moje wydarzenia</h1>
+        <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
+          + Nowe wydarzenie
+        </button>
+      </div>
         <section className="stats-grid">
           <div className="stat-card">
             <span className="stat-label">Wszystkie</span>
@@ -355,7 +341,6 @@ export default function EventsPage() {
             })}
           </div>
         )}
-      </main>
 
       <EventFormModal
         isOpen={formOpen}
@@ -376,6 +361,6 @@ export default function EventsPage() {
         onArchive={handleArchive}
         onDelete={handleDelete}
       />
-    </div>
+    </>
   );
 }
