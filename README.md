@@ -54,6 +54,7 @@ Opcjonalna zmienna `SESSION_TTL` ustala czas ważności nowej sesji. Domyślna w
 
 | Widok | Dostęp i przeznaczenie |
 |---|---|
+| `#/` | Publiczny katalog opublikowanych wydarzeń z wyszukiwaniem, filtrami i szczegółami |
 | `#/register` i `#/login` | Rejestracja konta uczestnika i logowanie |
 | `#/profile` | Odczyt i edycja profilu zalogowanego użytkownika |
 | `#/admin` | Lista kont i zmiana ról przez `ADMIN`. Dodatkowe operacje kont są dostępne przez API. |
@@ -73,6 +74,8 @@ Operacje chronione w obu modułach używają nagłówka `Authorization: Bearer <
 Kategorie oraz szczegóły opublikowanych i zarchiwizowanych wydarzeń są publiczne. Wgląd w szkic i zarządzanie istniejącym wydarzeniem wymagają roli organizatora będącego jego właścicielem lub roli administratora. Publikacja dotyczy szkiców, a archiwizacja opublikowanych wydarzeń.
 
 Dokumentacja HTTP jest dostępna po uruchomieniu backendu w [Swagger UI](http://localhost:8080/swagger-ui.html). Moduł 1 ma też [wersjonowany kontrakt OpenAPI](src/main/resources/static/openapi/module-1.yaml), serwowany pod `/openapi/module-1.yaml`.
+
+`GET /api/events` udostępnia publiczny katalog opublikowanych wydarzeń z nazwiskami organizatorów i liczbą wolnych miejsc.
 
 ## Baza danych
 

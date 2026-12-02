@@ -266,6 +266,40 @@ class AccountHttpIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void guestCatalogListsOnlyPublishedEventsAndCountsConfirmedSeats() throws Exception {
+        UUID organizer = UUID.fromString(register("organizer").get("id").asText());
+        UUID attendee = UUID.fromString(register("attendee").get("id").asText());
+        sql.update("update users set role = 'ORGANIZER' where id = ?", organizer);
+        UUID category = sql.queryForObject("select id from event_categories order by name limit 1", UUID.class);
+        UUID published = UUID.randomUUID();
+        UUID draft = UUID.randomUUID();
+        UUID archived = UUID.randomUUID();
+        for (var entry : Map.of(published, "PUBLISHED", draft, "DRAFT", archived, "ARCHIVED").entrySet()) {
+            sql.update("""
+                    insert into events (id, title, event_date, event_time, location, capacity,
+                        status, organizer_id, category_id)
+                    values (?, 'Catalog event', current_date + 1, '12:00', 'Hall', 1, ?, ?, ?)
+                    """, entry.getKey(), entry.getValue(), organizer, category);
+        }
+        sql.update("insert into event_registrations (event_id, user_id, status) values (?, ?, 'CONFIRMED')",
+                published, attendee);
+        sql.update("insert into event_registrations (event_id, user_id, status) values (?, ?, 'WAITLIST')",
+                published, organizer);
+        http.perform(get("/api/events"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].event.id").value(published.toString()))
+                .andExpect(jsonPath("$[0].event.availableSeats").value(0))
+                .andExpect(jsonPath("$[0].event.registeredCount").value(1))
+                .andExpect(jsonPath("$[0].organizerName").value("Anna Żak"));
+        http.perform(get("/api/events/{id}", published)).andExpect(status().isOk());
+        http.perform(get("/api/events/{id}", draft)).andExpect(status().isForbidden());
+        http.perform(get("/api/events/my")).andExpect(status().isUnauthorized());
+        http.perform(post("/api/events")).andExpect(status().isUnauthorized());
+        http.perform(delete("/api/events/{id}", published)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void eventsUseTheVerifiedAccountAndReactivationRequiresFreshLogin() throws Exception {
         UUID userId = UUID.fromString(register("organizer").get("id").asText());
         String oldBearer = bearer("organizer");

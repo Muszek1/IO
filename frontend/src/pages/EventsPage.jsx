@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { createEventsApi } from '../api/eventsApi.js';
+import { createEventsApi, eventsApi as publicApi } from '../api/eventsApi.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import EventFormModal from '../components/EventFormModal.jsx';
 import EventDetailsModal from '../components/EventDetailsModal.jsx';
+import { filterCatalog } from './catalogFilters.js';
 
 const STATUS_FILTERS = [
   { key: 'ALL', label: 'Wszystkie' },
@@ -12,9 +13,12 @@ const STATUS_FILTERS = [
   { key: 'ARCHIVED', label: 'Zarchiwizowane' }
 ];
 
-export default function EventsPage() {
+const EMPTY_FILTERS = { from: '', to: '', category: '', organizer: '', availability: '', sort: 'date' };
+
+export default function EventsPage({ publicCatalog = false }) {
   const { withSession } = useAuth();
-  const eventsApi = useMemo(() => createEventsApi(undefined, undefined, undefined, withSession), [withSession]);
+  const eventsApi = useMemo(() => publicCatalog ? publicApi
+    : createEventsApi(undefined, undefined, undefined, withSession), [publicCatalog, withSession]);
   const [events, setEvents] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +27,8 @@ export default function EventsPage() {
 
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
@@ -33,17 +39,18 @@ export default function EventsPage() {
     setError('');
     try {
       const [eventsData, categoriesData] = await Promise.all([
-        eventsApi.getMyEvents(),
+        publicCatalog ? eventsApi.getPublishedEvents() : eventsApi.getMyEvents(),
         eventsApi.getCategories()
       ]);
-      setEvents(eventsData || []);
+      setEvents(publicCatalog ? eventsData.map(({ event, organizerName }) => ({ ...event, organizerName }))
+        : eventsData || []);
       setCategories(categoriesData || []);
     } catch (err) {
       setError(err.message || 'Nie udało się pobrać danych z backendu.');
     } finally {
       setLoading(false);
     }
-  }, [eventsApi]);
+  }, [eventsApi, publicCatalog]);
 
   useEffect(() => {
     loadData();
@@ -64,6 +71,7 @@ export default function EventsPage() {
   }, [events]);
 
   const filteredEvents = useMemo(() => {
+    if (publicCatalog) return filterCatalog(events, searchQuery, filters);
     const q = searchQuery.trim().toLowerCase();
     return events.filter((ev) => {
       if (statusFilter !== 'ALL' && ev.status !== statusFilter) return false;
@@ -75,7 +83,12 @@ export default function EventsPage() {
         ev.speaker?.toLowerCase().includes(q)
       );
     });
-  }, [events, statusFilter, searchQuery]);
+  }, [events, statusFilter, searchQuery, publicCatalog, filters]);
+
+  const organizers = useMemo(() => [...new Map(events.map((event) =>
+    [event.organizerId, event.organizerName])).entries()]
+    .filter(([, name]) => name)
+    .sort(([, a], [, b]) => a.localeCompare(b, 'pl')), [events]);
 
   const handleOpenCreate = () => {
     setEditingEvent(null);
@@ -89,6 +102,10 @@ export default function EventsPage() {
   };
 
   const handleOpenDetails = async (ev) => {
+    if (publicCatalog) {
+      setSelectedEvent(ev);
+      return;
+    }
     try {
       const fresh = await eventsApi.getEventById(ev.id);
       setSelectedEvent(fresh);
@@ -154,12 +171,12 @@ export default function EventsPage() {
   return (
     <>
       <div className="toolbar">
-        <h1>Moje wydarzenia</h1>
-        <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
+        <h1>{publicCatalog ? 'Wydarzenia' : 'Moje wydarzenia'}</h1>
+        {!publicCatalog && <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
           + Nowe wydarzenie
-        </button>
+        </button>}
       </div>
-        <section className="stats-grid">
+        {!publicCatalog && <section className="stats-grid">
           <div className="stat-card">
             <span className="stat-label">Wszystkie</span>
             <strong className="stat-value">{stats.all}</strong>
@@ -180,7 +197,7 @@ export default function EventsPage() {
               {stats.archived}
             </strong>
           </div>
-        </section>
+        </section>}
 
         {feedback && <div className="alert alert-success">{feedback}</div>}
         {error && (
@@ -197,7 +214,7 @@ export default function EventsPage() {
         )}
 
         <section className="toolbar">
-          <div className="tabs">
+          {!publicCatalog && <div className="tabs">
             {STATUS_FILTERS.map((f) => (
               <button
                 key={f.key}
@@ -208,29 +225,72 @@ export default function EventsPage() {
                 {f.label}
               </button>
             ))}
-          </div>
+          </div>}
 
           <input
             type="search"
             className="search-input"
+            aria-label="Szukaj wydarzeń"
             placeholder="Szukaj po tytule, miejscu, kategorii..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </section>
 
+        {publicCatalog && <section className="event-card" aria-label="Filtry wydarzeń">
+          <div className="form-row-3">
+            <label className="form-group">Data od
+              <input type="date" value={filters.from} max={filters.to || undefined}
+                onChange={(e) => setFilter('from', e.target.value)} />
+            </label>
+            <label className="form-group">Data do
+              <input type="date" value={filters.to} min={filters.from || undefined}
+                onChange={(e) => setFilter('to', e.target.value)} />
+            </label>
+            <label className="form-group">Kategoria
+              <select value={filters.category} onChange={(e) => setFilter('category', e.target.value)}>
+                <option value="">Wszystkie</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="form-row-3">
+            <label className="form-group">Organizator
+              <select value={filters.organizer} onChange={(e) => setFilter('organizer', e.target.value)}>
+                <option value="">Wszyscy</option>
+                {organizers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+            <label className="form-group">Dostępność miejsc
+              <select value={filters.availability} onChange={(e) => setFilter('availability', e.target.value)}>
+                <option value="">Dowolna</option>
+                <option value="available">Są wolne miejsca</option>
+                <option value="full">Brak wolnych miejsc</option>
+              </select>
+            </label>
+            <label className="form-group">Sortuj według
+              <select value={filters.sort} onChange={(e) => setFilter('sort', e.target.value)}>
+                <option value="date">Termin rosnąco</option>
+                <option value="newest">Termin malejąco</option>
+                <option value="title">Tytuł A–Z</option>
+                <option value="seats">Najwięcej wolnych miejsc</option>
+              </select>
+            </label>
+          </div>
+        </section>}
+
         {loading ? (
           <div className="empty-state">Ładowanie wydarzeń...</div>
         ) : filteredEvents.length === 0 ? (
           <div className="empty-state">
             <p>Brak wydarzeń spełniających wybrane kryteria.</p>
-            <button
+            {!publicCatalog && <button
               type="button"
               className="btn btn-primary"
               onClick={handleOpenCreate}
             >
               Utwórz pierwsze wydarzenie
-            </button>
+            </button>}
           </div>
         ) : (
           <div className="events-grid">
@@ -270,6 +330,7 @@ export default function EventsPage() {
                         <strong>Prowadzący:</strong> {ev.speaker}
                       </li>
                     )}
+                    {publicCatalog && ev.organizerName && <li><strong>Organizator:</strong> {ev.organizerName}</li>}
                   </ul>
 
                   <div className="seats-box">
@@ -296,7 +357,7 @@ export default function EventsPage() {
                       Szczegóły
                     </button>
 
-                    {!isArchived && (
+                    {!publicCatalog && !isArchived && (
                       <button
                         type="button"
                         className="btn btn-sm btn-secondary"
@@ -306,7 +367,7 @@ export default function EventsPage() {
                       </button>
                     )}
 
-                    {isDraft && (
+                    {!publicCatalog && isDraft && (
                       <button
                         type="button"
                         className="btn btn-sm btn-success"
@@ -316,7 +377,7 @@ export default function EventsPage() {
                       </button>
                     )}
 
-                    {isPublished && (
+                    {!publicCatalog && isPublished && (
                       <button
                         type="button"
                         className="btn btn-sm btn-warning"
@@ -326,7 +387,7 @@ export default function EventsPage() {
                       </button>
                     )}
 
-                    {!isArchived && (
+                    {!publicCatalog && !isArchived && (
                       <button
                         type="button"
                         className="btn btn-sm btn-danger"
@@ -342,7 +403,7 @@ export default function EventsPage() {
           </div>
         )}
 
-      <EventFormModal
+      {!publicCatalog && <EventFormModal
         isOpen={formOpen}
         initialEvent={editingEvent}
         categories={categories}
@@ -351,10 +412,11 @@ export default function EventsPage() {
           setEditingEvent(null);
         }}
         onSubmit={handleFormSubmit}
-      />
+      />}
 
       <EventDetailsModal
         event={selectedEvent}
+        readOnly={publicCatalog}
         onClose={() => setSelectedEvent(null)}
         onEdit={handleOpenEdit}
         onPublish={handlePublish}

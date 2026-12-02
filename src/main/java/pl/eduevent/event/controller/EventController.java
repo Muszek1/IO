@@ -21,7 +21,9 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pl.eduevent.event.dto.EventCreateRequest;
 import pl.eduevent.event.dto.EventResponse;
 import pl.eduevent.event.dto.EventUpdateRequest;
+import pl.eduevent.event.dto.PublicEventResponse;
 import pl.eduevent.event.service.EventService;
+import pl.eduevent.event.service.PublicEventCatalog;
 
 import java.net.URI;
 import java.util.List;
@@ -34,9 +36,17 @@ import java.util.UUID;
 public class EventController {
 
     private final EventService eventService;
+    private final PublicEventCatalog catalog;
 
-    public EventController(EventService eventService) {
+    public EventController(EventService eventService, PublicEventCatalog catalog) {
         this.eventService = eventService;
+        this.catalog = catalog;
+    }
+
+    @GetMapping
+    @Operation(summary = "Pobierz publiczny katalog opublikowanych wydarzeń")
+    public List<PublicEventResponse> listPublished() {
+        return catalog.listPublished();
     }
 
     @PostMapping
