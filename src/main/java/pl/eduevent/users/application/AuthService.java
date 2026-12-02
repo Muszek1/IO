@@ -44,6 +44,10 @@ public class AuthService implements IAuth {
 
     @Override
     public UserProfileDto register(RegisterRequest request) {
+        return profile(createAccount(request));
+    }
+
+    User createAccount(RegisterRequest request) {
         if (request == null) {
             throw new InvalidInputException("Brak danych rejestracji.");
         }
@@ -56,7 +60,7 @@ public class AuthService implements IAuth {
             throw new AccountConflictException();
         }
         User user = new User(UUID.randomUUID(), login, hasher.toHash(password), first, last, email, Role.PARTICIPANT);
-        return profile(users.save(user));
+        return users.save(user);
     }
 
     @Override

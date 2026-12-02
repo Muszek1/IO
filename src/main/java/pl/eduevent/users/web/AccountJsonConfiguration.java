@@ -34,7 +34,8 @@ class AccountJsonConfiguration implements WebMvcConfigurer {
                         .build();
                 for (Class<?> type : List.of(RegisterRequest.class, UpdateProfileRequest.class,
                         AuthController.LoginRequest.class, ProfileController.ChangeLoginRequest.class,
-                        ProfileController.ChangePasswordRequest.class, AdminController.ChangeRoleRequest.class)) {
+                        ProfileController.ChangePasswordRequest.class, AdminController.ChangeRoleRequest.class,
+                        AdminController.ChangeLoginRequest.class, AdminController.ResetPasswordRequest.class)) {
                     json.registerMappersForType(type, mappers -> mappers.put(MediaType.APPLICATION_JSON, strict));
                 }
             }

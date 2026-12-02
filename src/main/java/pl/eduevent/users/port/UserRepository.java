@@ -9,6 +9,8 @@ import pl.eduevent.users.domain.User;
 public interface UserRepository {
     User save(User user);
 
+    void deleteById(UUID id);
+
     Optional<User> findById(UUID id);
 
     Optional<User> findByLogin(String login);

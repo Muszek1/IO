@@ -16,7 +16,15 @@ Lokalny adres backendu to `http://localhost:8080`. We frontendzie z proxy Vite u
 | `PATCH /api/v1/users/me/login` | Sesja | `newLogin` | 204 |
 | `PATCH /api/v1/users/me/password` | Sesja | `oldPassword`, `newPassword` | 204 |
 | `GET /api/v1/admin/users` | Sesja z rolą `ADMIN` | — | 200, lista kont |
+| `POST /api/v1/admin/users` | Sesja z rolą `ADMIN` | `login`, `password`, `firstName`, `lastName`, `email` | 201, profil nowego uczestnika |
+| `PATCH /api/v1/admin/users/{userId}/login` | Sesja z rolą `ADMIN` | `newLogin` | 204 |
+| `PATCH /api/v1/admin/users/{userId}/password` | Sesja z rolą `ADMIN` | `newPassword` | 204, sesje konta tracą ważność |
+| `DELETE /api/v1/admin/users/{userId}` | Sesja z rolą `ADMIN` | — | 204, konto i jego sesje usunięte |
 | `PATCH /api/v1/admin/users/{userId}/role` | Sesja z rolą `ADMIN` | `role` | 204 |
+
+Reset hasła administratora nie wymaga starego hasła. Kolejne logowanie wymaga nowego hasła. Usunięcie konta z powiązaniem chronionym przez bazę, np. z wydarzeniem organizatora, zwraca `409` i pozostawia konto wraz z sesjami.
+
+Nowe hasło musi mieć co najmniej 8 znaków Unicode i najwyżej 72 bajty UTF-8.
 
 Pola wymienione w tabeli są obowiązkowe. Dla żądań z treścią ustaw `Content-Type: application/json`. Profil i wpis na liście kont zawierają `id`, `login`, `firstName`, `lastName`, `email` i `role`. Role to `ADMIN`, `ORGANIZER` i `PARTICIPANT`. Parametr `userId` w ścieżce oznacza UUID konta. Odpowiedź 204 ma puste body.
 
@@ -49,6 +57,7 @@ W komponencie Springa wstrzyknij [`IAuth`](../src/main/java/pl/eduevent/users/ap
 | `IAuth.validateSession(UUID sessionId)` | Ustalenie tożsamości przed operacją chronioną. Zwraca `AuthenticatedUserDto` z UUID konta i aktualną rolą. |
 | `IUserProfile.getOwnProfile`, `updateProfile`, `changeLogin`, `changePassword` | Odczyt lub zmiana danych właściciela sesji |
 | `IUserProfile.getAllUsers`, `changeUserRole` | Lista kont i zmiana roli przez aktualnego administratora |
+| `IUserProfile.createUser`, `changeUserLogin`, `resetUserPassword`, `deleteUser` | Tworzenie, zmiana danych logowania i usuwanie kont przez aktualnego administratora |
 | `IUserProfile.findUserName`, `findUserNames`, `findUserContact` | Odczyt imion, nazwisk i adresu e-mail dla zaufanego modułu. Brak konta daje pusty `Optional` lub pominięcie w wyniku zbiorczym. |
 
 ```java

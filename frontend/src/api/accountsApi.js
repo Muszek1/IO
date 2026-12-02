@@ -74,6 +74,18 @@ export const accountsApi = {
       sessionId
     }),
   getAllUsers: (sessionId) => request('/admin/users', { sessionId }),
+  createUser: (sessionId, payload) =>
+    request('/admin/users', { method: 'POST', body: payload, sessionId }),
+  changeUserLogin: (sessionId, userId, newLogin) =>
+    request(`/admin/users/${encodeURIComponent(userId)}/login`, {
+      method: 'PATCH', body: { newLogin }, sessionId
+    }),
+  resetUserPassword: (sessionId, userId, newPassword) =>
+    request(`/admin/users/${encodeURIComponent(userId)}/password`, {
+      method: 'PATCH', body: { newPassword }, sessionId
+    }),
+  deleteUser: (sessionId, userId) =>
+    request(`/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE', sessionId }),
   changeUserRole: (sessionId, userId, role) =>
     request(`/admin/users/${encodeURIComponent(userId)}/role`, {
       method: 'PATCH',

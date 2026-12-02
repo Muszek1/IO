@@ -60,7 +60,7 @@ class OpenApiContractTest {
                 }
             }
         });
-        assertThat(published).hasSize(9).isEqualTo(registered);
+        assertThat(published).hasSize(13).isEqualTo(registered);
         for (JsonNode reference : spec.findValues("$ref")) {
             assertThat(reference.textValue()).startsWith("#/");
             assertThat(spec.at(reference.textValue().substring(1)).isMissingNode())

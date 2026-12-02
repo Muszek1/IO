@@ -22,6 +22,16 @@ public interface IUserProfile {
     /** Wymaga aktualnej roli administratora. */
     List<AdminUserDto> getAllUsers(UUID sessionId);
 
+    /** Tworzy konto uczestnika. Wymaga aktualnej roli administratora. */
+    UserProfileDto createUser(UUID sessionId, RegisterRequest request);
+
+    void changeUserLogin(UUID sessionId, UUID userId, String newLogin);
+
+    /** Unieważnia wszystkie sesje konta. Wymaga aktualnej roli administratora. */
+    void resetUserPassword(UUID sessionId, UUID userId, String newPassword);
+
+    void deleteUser(UUID sessionId, UUID userId);
+
     /** Odczyt wewnętrzny. Moduł wywołujący odpowiada za uprawnienie do swojego zasobu. */
     Optional<UserNameDto> findUserName(UUID userId);
 

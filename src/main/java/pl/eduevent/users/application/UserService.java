@@ -50,6 +50,10 @@ public class UserService implements IUserProfile {
     @Transactional
     public void changeLogin(UUID sessionId, String newLogin) {
         User owner = auth.ownerForWrite(sessionId);
+        saveLogin(owner, newLogin);
+    }
+
+    private void saveLogin(User owner, String newLogin) {
         owner.changeLogin(newLogin);
         checkAvailability(users.findByLogin(owner.getLogin()), owner);
         users.save(owner);
@@ -68,6 +72,10 @@ public class UserService implements IUserProfile {
         if (!hasher.verifyPassword(oldPassword, owner.getPasswordHash())) {
             throw new InvalidCredentialsException();
         }
+        savePassword(owner, newPassword);
+    }
+
+    private void savePassword(User owner, String newPassword) {
         owner.changePassword(hasher.toHash(newPassword));
         users.save(owner);
         sessions.invalidateAllByUserId(owner.getId());
@@ -81,6 +89,46 @@ public class UserService implements IUserProfile {
         if (userId == null || role == null) {
             throw new InvalidInputException("Wymagany jest identyfikator konta i rola.");
         }
+        User user = lockAdminTarget(sessionId, userId, caller);
+        user.changeRole(role);
+        users.save(user);
+    }
+
+    @Override
+    @Transactional
+    public UserProfileDto createUser(UUID sessionId, RegisterRequest request) {
+        requireAdmin(auth.ownerForWrite(sessionId));
+        return AuthService.profile(auth.createAccount(request));
+    }
+
+    @Override
+    @Transactional
+    public void changeUserLogin(UUID sessionId, UUID userId, String newLogin) {
+        saveLogin(lockAdminTarget(sessionId, userId), newLogin);
+    }
+
+    @Override
+    @Transactional
+    public void resetUserPassword(UUID sessionId, UUID userId, String newPassword) {
+        savePassword(lockAdminTarget(sessionId, userId), newPassword);
+    }
+
+    @Override
+    @Transactional
+    public void deleteUser(UUID sessionId, UUID userId) {
+        User target = lockAdminTarget(sessionId, userId);
+        sessions.deleteAllByUserId(target.getId());
+        users.deleteById(target.getId());
+    }
+
+    private User lockAdminTarget(UUID sessionId, UUID userId) {
+        User caller = auth.currentUser(sessionId);
+        requireAdmin(caller);
+        requireId(userId);
+        return lockAdminTarget(sessionId, userId, caller);
+    }
+
+    private User lockAdminTarget(UUID sessionId, UUID userId, User caller) {
         // Cross-account changes acquire the same two row locks in a stable order.
         // Recheck the caller after locking, including a possible concurrent demotion.
         Optional<User> target;
@@ -91,9 +139,7 @@ public class UserService implements IUserProfile {
             target = users.findByIdForUpdate(userId);
             requireAdmin(auth.ownerForWrite(sessionId));
         }
-        User user = target.orElseThrow(UserNotFoundException::new);
-        user.changeRole(role);
-        users.save(user);
+        return target.orElseThrow(UserNotFoundException::new);
     }
 
     @Override

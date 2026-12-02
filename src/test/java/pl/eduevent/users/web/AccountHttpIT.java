@@ -3,6 +3,7 @@ package pl.eduevent.users.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -164,6 +165,54 @@ class AccountHttpIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void adminManagesAccountAndRevokesSessionsOnPasswordResetAndDeletion() throws Exception {
+        UUID operator = UUID.fromString(register("operator").get("id").asText());
+        register("anna");
+        sql.update("update users set role = 'ADMIN' where id = ?", operator);
+        String admin = bearer("operator");
+        String participant = bearer("anna");
+        http.perform(post(ADMIN_USERS)).andExpect(status().isUnauthorized());
+        send(post(ADMIN_USERS).header(AUTHORIZATION, participant), registration("maria"))
+                .andExpect(status().isForbidden());
+
+        JsonNode account = read(send(post(ADMIN_USERS).header(AUTHORIZATION, admin), registration("maria"))
+                .andExpect(status().isCreated()));
+        assertFields(account, "id", "login", "firstName", "lastName", "email", "role");
+        assertThat(account.get("role").asText()).isEqualTo("PARTICIPANT");
+        String path = ADMIN_USERS + "/" + account.get("id").asText();
+        send(post(ADMIN_USERS).header(AUTHORIZATION, admin), registration("maria"))
+                .andExpect(status().isConflict());
+        send(patch(path + "/login").header(AUTHORIZATION, participant), Map.of("newLogin", "maria2"))
+                .andExpect(status().isForbidden());
+        send(patch(path + "/password").header(AUTHORIZATION, participant), Map.of("newPassword", NEW_PASSWORD))
+                .andExpect(status().isForbidden());
+        http.perform(delete(path).header(AUTHORIZATION, participant)).andExpect(status().isForbidden());
+        send(patch(path + "/login").header(AUTHORIZATION, admin), Map.of("newLogin", "anna"))
+                .andExpect(status().isConflict());
+        send(patch(path + "/login").header(AUTHORIZATION, admin), Map.of("newLogin", " MARIA2 "))
+                .andExpect(status().isNoContent());
+        login("maria", PASSWORD).andExpect(status().isUnauthorized());
+        String firstSession = bearer("maria2");
+        String secondSession = bearer("maria2");
+
+        send(patch(path + "/password").header(AUTHORIZATION, admin), Map.of("newPassword", "x"))
+                .andExpect(status().isBadRequest());
+        http.perform(get(ME).header(AUTHORIZATION, firstSession)).andExpect(status().isOk());
+        send(patch(path + "/password").header(AUTHORIZATION, admin), Map.of("newPassword", NEW_PASSWORD))
+                .andExpect(status().isNoContent());
+        for (String revoked : List.of(firstSession, secondSession)) {
+            http.perform(get(ME).header(AUTHORIZATION, revoked)).andExpect(status().isUnauthorized());
+        }
+        login("maria2", PASSWORD).andExpect(status().isUnauthorized());
+        String newSession = "Bearer " + read(login("maria2", NEW_PASSWORD).andExpect(status().isOk()))
+                .get("sessionId").asText();
+        http.perform(delete(path).header(AUTHORIZATION, admin)).andExpect(status().isNoContent());
+        http.perform(get(ME).header(AUTHORIZATION, newSession)).andExpect(status().isUnauthorized());
+        login("maria2", NEW_PASSWORD).andExpect(status().isUnauthorized());
+        http.perform(delete(path).header(AUTHORIZATION, admin)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void adminChangesTakeEffectOnExistingSessionsAndNumericRolesAreRejected() throws Exception {
         UUID operator = UUID.fromString(register("operator").get("id").asText());
         String member = register("anna").get("id").asText();
@@ -235,6 +284,14 @@ class AccountHttpIT extends PostgresIntegrationTest {
         JsonNode event = read(created);
         assertThat(event.get("organizerId").asText()).isEqualTo(userId.toString());
         http.perform(get("/api/events/{id}", event.get("id").asText())).andExpect(status().isForbidden());
+
+        UUID operator = UUID.fromString(register("operator").get("id").asText());
+        sql.update("update users set role = 'ADMIN' where id = ?", operator);
+        http.perform(delete(ADMIN_USERS + "/{id}", userId).header(AUTHORIZATION, bearer("operator")))
+                .andExpect(status().isConflict());
+        http.perform(get(ME).header(AUTHORIZATION, oldBearer)).andExpect(status().isOk());
+        http.perform(get("/api/events/{id}", event.get("id").asText()).header(AUTHORIZATION, oldBearer))
+                .andExpect(status().isOk());
 
         sql.update("update users set is_active = false where id = ?", userId);
         login("organizer", PASSWORD).andExpect(status().isUnauthorized());

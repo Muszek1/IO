@@ -11,5 +11,7 @@ public interface SessionRepository {
 
     void deleteById(UUID id);
 
+    void deleteAllByUserId(UUID userId);
+
     void invalidateAllByUserId(UUID userId);
 }

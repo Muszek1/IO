@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { accountsApi } from '../api/accountsApi.js';
 import {
   collectErrors,
@@ -39,10 +39,90 @@ async function submitForm(form, rules, send, conflictMessage) {
     await send();
     return true;
   } catch (err) {
-    form.setErrorMessage(err.status === 409 ? conflictMessage : err.message);
+    form.setErrorMessage(err.status === 409 && conflictMessage ? conflictMessage : err.message);
     form.setSubmitting(false);
     return false;
   }
+}
+
+export function AdminAccountModal({ user, deleting, onClose, onSaved }) {
+  const { profile, withSession, refreshProfile, endSession } = useAuth();
+  const [mode, setMode] = useState(deleting ? 'delete' : 'login');
+  const confirmingDelete = mode === 'delete';
+  const form = useFormState({ newLogin: user.login, newPassword: '', repeatedPassword: '' });
+  const close = () => { if (!form.submitting) onClose(); };
+  const isSelf = profile.id === user.id;
+  const labels = { login: 'Zmień login', password: 'Zmień hasło', delete: 'Usuń konto' };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const { newLogin, newPassword, repeatedPassword } = form.values;
+    const rules = mode === 'login' ? { newLogin: validateLogin } : {};
+    if (mode === 'password') {
+      rules.newPassword = validateNewPassword;
+      if (newPassword !== repeatedPassword) rules.repeatedPassword = () => 'Hasła nie są identyczne.';
+    }
+
+    const saved = await submitForm(form, rules, () => withSession((sid) => {
+      if (mode === 'login') return accountsApi.changeUserLogin(sid, user.id, newLogin);
+      if (mode === 'password') return accountsApi.resetUserPassword(sid, user.id, newPassword);
+      return accountsApi.deleteUser(sid, user.id);
+    }), mode === 'login' ? 'Ten login jest zajęty.' : undefined);
+
+    if (!saved) return;
+    if (isSelf && mode !== 'login') {
+      endSession({
+        type: 'success',
+        text: mode === 'delete' ? 'Konto zostało usunięte.' : 'Hasło zostało zmienione. Zaloguj się ponownie.',
+        login: mode === 'password' ? user.login : ''
+      });
+      navigate('login');
+      return;
+    }
+    if (isSelf) await refreshProfile().catch(() => {});
+    const messages = { login: 'Zmieniono login.', password: 'Zmieniono hasło i zakończono sesje konta.',
+      delete: 'Usunięto konto.' };
+    onSaved(messages[mode]);
+  };
+
+  return (
+    <Modal title={`${deleting ? 'Usuń konto' : 'Edytuj konto'} „${user.login}”`} onClose={close}>
+      <form className="modal-body" onSubmit={handleSubmit} noValidate>
+        {!deleting && (
+          <div className="tabs">
+            {['login', 'password', 'delete'].map((option) => (
+              <button key={option} type="button" className={`tab ${mode === option ? 'tab-active' : ''}`}
+                aria-pressed={mode === option} disabled={form.submitting} onClick={() => {
+                  setMode(option);
+                  form.setErrorMessage('');
+                  form.setFieldErrors({});
+                  form.setValues({ newLogin: user.login, newPassword: '', repeatedPassword: '' });
+                }}>
+                {labels[option]}
+              </button>
+            ))}
+          </div>
+        )}
+        {form.errorMessage && <div className="alert alert-error" role="alert">{form.errorMessage}</div>}
+        {mode === 'login' && <FormField label="Nowy login" {...form.fieldProps('newLogin')} />}
+        {mode === 'password' && (
+          <>
+            <FormField label="Nowe hasło" type="password" autoComplete="new-password"
+              hint="Minimum 8 znaków." {...form.fieldProps('newPassword')} />
+            <FormField label="Powtórz hasło" type="password" autoComplete="new-password"
+              {...form.fieldProps('repeatedPassword')} />
+            <p className="form-note">Zapis zakończy wszystkie sesje tego konta.</p>
+          </>
+        )}
+        {confirmingDelete && <p>Czy na pewno usunąć {isSelf ? 'swoje konto' : `konto „${user.login}”`}? Tej operacji nie można cofnąć.</p>}
+        <div className="modal-footer">
+          <button type="button" className="btn btn-secondary" disabled={form.submitting} onClick={close}>Anuluj</button>
+          <button type="submit" className={`btn ${confirmingDelete ? 'btn-danger' : 'btn-primary'}`}
+            disabled={form.submitting}>{form.submitting ? 'Zapisywanie...' : labels[mode]}</button>
+        </div>
+      </form>
+    </Modal>
+  );
 }
 
 export function EditProfileModal({ onClose, onSaved }) {
@@ -107,7 +187,7 @@ export function ChangeLoginModal({ onClose, onSaved }) {
         <FormField
           label="Nowy login *"
           autoComplete="username"
-          hint="3–64 znaki: litery ASCII, cyfry, kropki, myślniki, podkreślenia. Bieżąca sesja pozostaje aktywna."
+          hint="Bieżąca sesja pozostaje aktywna."
           {...form.fieldProps('newLogin')}
         />
         <FormFooter onClose={onClose} submitting={form.submitting} label="Zmień login" />
@@ -169,7 +249,7 @@ export function ChangePasswordModal({ onClose }) {
             label="Nowe hasło *"
             type="password"
             autoComplete="new-password"
-            hint="Co najmniej 15 znaków."
+            hint="Minimum 8 znaków."
             {...form.fieldProps('newPassword')}
           />
           <FormField

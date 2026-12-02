@@ -10,7 +10,7 @@ public final class UserValidation {
     private static final String ATOM = "[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+";
     private static final String LABEL = "[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?";
     private static final Pattern EMAIL = Pattern.compile(ATOM + "(?:\\." + ATOM + ")*@" + LABEL + "(?:\\." + LABEL + ")+");
-    private static final int BCRYPT_MAX_BYTES = 72;
+    private static final int MAX_PASSWORD_LENGTH = 128;
 
     private UserValidation() { }
 
@@ -41,17 +41,21 @@ public final class UserValidation {
     }
 
     public static String password(String value) {
-        if (!canVerifyPassword(value) || value.codePointCount(0, value.length()) < 15) {
-            throw new InvalidInputException("Hasło musi mieć co najmniej 15 znaków i najwyżej 72 bajty UTF-8.");
+        if (!canVerifyPassword(value) || value.codePointCount(0, value.length()) < 8 || !fitsBcrypt(value)) {
+            throw new InvalidInputException("Hasło musi mieć co najmniej 8 znaków i najwyżej 72 bajty UTF-8.");
         }
         return value;
     }
 
+    static boolean fitsBcrypt(String value) {
+        return value.getBytes(StandardCharsets.UTF_8).length <= 72;
+    }
+
     public static boolean canVerifyPassword(String value) {
-        // Check UTF-16 length first to avoid encoding an unbounded login request.
-        return value != null && !value.isEmpty() && value.length() <= BCRYPT_MAX_BYTES
-                && value.codePoints().noneMatch(c -> c == 0 || isSurrogate(c))
-                && value.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_BYTES;
+        // A Unicode code point occupies at most two UTF-16 units.
+        return value != null && !value.isEmpty() && value.length() <= 2 * MAX_PASSWORD_LENGTH
+                && value.codePointCount(0, value.length()) <= MAX_PASSWORD_LENGTH
+                && value.codePoints().noneMatch(c -> c == 0 || isSurrogate(c));
     }
 
     private static boolean isSurrogate(int codePoint) {

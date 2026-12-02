@@ -140,6 +140,92 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/AdminUser' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createUser
+      tags: [Administracja]
+      summary: Utwórz konto uczestnika
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Utworzono konto.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Duplicate' }
+  /api/v1/admin/users/{userId}:
+    delete:
+      operationId: deleteUser
+      tags: [Administracja]
+      summary: Usuń konto i jego sesje
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/UserId' }
+      responses:
+        '204':
+          description: Usunięto konto.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Konto jest powiązane z danymi, które uniemożliwiają usunięcie.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/v1/admin/users/{userId}/login:
+    patch:
+      operationId: changeUserLogin
+      tags: [Administracja]
+      summary: Zmień login konta
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/UserId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeLoginRequest' }
+      responses:
+        '204':
+          description: Zapisano login.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Duplicate' }
+  /api/v1/admin/users/{userId}/password:
+    patch:
+      operationId: resetUserPassword
+      tags: [Administracja]
+      summary: Ustaw nowe hasło i unieważnij wszystkie sesje konta
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/UserId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '204':
+          description: Zapisano hasło. Użytkownik może zalogować się ponownie.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/admin/users/{userId}/role:
     patch:
       operationId: changeUserRole
@@ -232,15 +318,16 @@ components:
       type: string
       format: password
       writeOnly: true
-      minLength: 15
+      minLength: 8
       maxLength: 72
       description: |
-        Minimum 15 znaków Unicode i maksimum 72 bajty UTF-8. Serwer zachowuje
+        Minimum 8 znaków Unicode i maksimum 72 bajty UTF-8. Serwer zachowuje
         spacje i wielkość liter. Niedozwolone są znak NUL i niesparowane surogaty.
     ExistingPassword:
       type: string
       format: password
       writeOnly: true
+      maxLength: 128
       description: Dotychczasowe hasło w oryginalnym brzmieniu.
     RegisterRequest:
       type: object
@@ -298,6 +385,12 @@ components:
       examples:
         - oldPassword: '${DOTYCHCZASOWE_HASLO}'
           newPassword: '${NOWE_HASLO_Z_MENEDZERA}'
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [newPassword]
+      properties:
+        newPassword: { $ref: '#/components/schemas/NewPassword' }
     ChangeRoleRequest:
       type: object
       additionalProperties: false

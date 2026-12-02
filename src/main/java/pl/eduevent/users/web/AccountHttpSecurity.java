@@ -30,6 +30,9 @@ class AccountHttpSecurity {
                 paths.matcher(HttpMethod.POST, "/api/v1/auth/login"));
         RequestMatcher admin = new OrRequestMatcher(
                 paths.matcher("/api/v1/admin/users"),
+                paths.matcher("/api/v1/admin/users/{userId}"),
+                paths.matcher("/api/v1/admin/users/{userId}/login"),
+                paths.matcher("/api/v1/admin/users/{userId}/password"),
                 paths.matcher("/api/v1/admin/users/{userId}/role"));
         RequestMatcher eventRoutes = paths.matcher("/api/events/**");
         RequestMatcher eventDetails = paths.matcher(HttpMethod.GET, "/api/events/{id}");
