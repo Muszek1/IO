@@ -27,7 +27,7 @@ function Shell() {
     setLogoutError('');
     try {
       await auth.signOut();
-      navigate('login');
+      navigate('');
     } catch (err) {
       setLogoutError(
         `Nie udało się potwierdzić wylogowania na serwerze — sesja może być nadal aktywna. ${err.message}`
@@ -69,10 +69,15 @@ function Shell() {
         <div className="container topbar-inner">
           <div>
             <div className="brand-row">
-              <span className="brand-logo">EduEvent</span>
+              {auth.status === 'anonymous'
+                ? <a className="brand-logo" href="#/">EduEvent</a>
+                : <span className="brand-logo">EduEvent</span>}
             </div>
           </div>
 
+          {auth.status === 'anonymous' && route !== 'login' && route !== 'register' && (
+            <a className="btn btn-secondary" href="#/login">Zaloguj się / Zarejestruj się</a>
+          )}
           {auth.status === 'authenticated' && (
             <div className="user-box">
               <div className="user-chip">
@@ -120,8 +125,10 @@ function Shell() {
         {auth.status === 'anonymous' &&
           (route === 'register' ? (
             <RegisterPage onRegistered={handleRegistered} />
-          ) : (
+          ) : route === 'login' ? (
             <LoginPage />
+          ) : (
+            <EventsPage publicCatalog />
           ))}
 
         {auth.status === 'authenticated' && (
@@ -149,15 +156,13 @@ function Shell() {
                 >
                   Mój profil
                 </a>
-                {canManageEvents && (
-                  <a
-                    href="#/events"
-                    className={`tab ${route === 'events' ? 'tab-active' : ''}`}
-                    aria-current={route === 'events' ? 'page' : undefined}
-                  >
-                    Moje wydarzenia
-                  </a>
-                )}
+                <a
+                  href="#/events"
+                  className={`tab ${route === 'events' ? 'tab-active' : ''}`}
+                  aria-current={route === 'events' ? 'page' : undefined}
+                >
+                  {canManageEvents ? 'Moje wydarzenia' : 'Wydarzenia'}
+                </a>
                 {isAdmin && (
                   <a
                     href="#/admin"
@@ -171,9 +176,7 @@ function Shell() {
             </nav>
 
             {route === 'events' ? (
-              canManageEvents ? <EventsPage /> : (
-                <div className="empty-state">Panel wydarzeń jest dostępny dla organizatora i administratora.</div>
-              )
+              <EventsPage key={canManageEvents ? 'manage' : 'catalog'} publicCatalog={!canManageEvents} />
             ) : route === 'admin' ? (
               isAdmin ? (
                 <AdminPage />

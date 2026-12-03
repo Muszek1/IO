@@ -41,6 +41,7 @@ Build z `dist/` serwuj pod tym samym origin co `/api`, np. przez reverse proxy.
 | `#/profile` | Zalogowany | Profil, edycja danych, zmiana loginu i hasła |
 | `#/admin` | Rola `ADMIN` | Lista kont, filtrowanie, zmiana ról |
 | `#/events` | Rola `ORGANIZER` lub `ADMIN` | Lista własnych wydarzeń, tworzenie, edycja, publikacja, archiwizacja i usuwanie |
+| `#/events` | Rola `PARTICIPANT` | Katalog opublikowanych wydarzeń, szczegóły, wyszukiwanie, filtrowanie i sortowanie |
 
 Ukrywanie widoków służy wyłącznie interfejsowi — o dostępie decyduje backend.
 

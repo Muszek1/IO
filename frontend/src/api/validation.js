@@ -8,10 +8,9 @@ const LABEL = '[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?';
 const EMAIL = new RegExp(`^${ATOM}(?:\\.${ATOM})*@${LABEL}(?:\\.${LABEL})+$`);
 const ONLY_SPACES = /^[\p{Zs}\p{Zl}\p{Zp}]*$/u;
 const ISO_CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
-const MAX_PASSWORD_BYTES = 72;
+const MAX_PASSWORD_LENGTH = 128;
 
 const codePoints = (value) => [...value].length;
-const utf8Bytes = (value) => new TextEncoder().encode(value).length;
 
 export function validateLogin(value) {
   return LOGIN.test(value.trim())
@@ -43,20 +42,14 @@ export function validateExistingPassword(value) {
   if (value.includes('\u0000') || !value.isWellFormed()) {
     return 'Hasło zawiera niedozwolone znaki.';
   }
-  if (utf8Bytes(value) > MAX_PASSWORD_BYTES) return 'Hasło jest za długie.';
+  if (codePoints(value) > MAX_PASSWORD_LENGTH) return 'Hasło może mieć najwyżej 128 znaków.';
   return '';
 }
 
 export function validateNewPassword(value) {
-  if (!value) return 'Podaj hasło.';
-  if (value.includes('\u0000') || !value.isWellFormed()) {
-    return 'Hasło zawiera niedozwolone znaki.';
-  }
-  if (codePoints(value) < 15) return 'Hasło musi mieć co najmniej 15 znaków.';
-  if (utf8Bytes(value) > MAX_PASSWORD_BYTES) {
-    return 'Hasło może mieć najwyżej 72 bajty (znaki spoza ASCII zajmują 2–4 bajty).';
-  }
-  return '';
+  return validateExistingPassword(value)
+    || (codePoints(value) < 8 ? 'Hasło musi mieć co najmniej 8 znaków.' : '')
+    || (new TextEncoder().encode(value).length > 72 ? 'Hasło jest za długie.' : '');
 }
 
 // rules: { pole: (wartość) => komunikat | '' } → obiekt tylko z błędnymi polami

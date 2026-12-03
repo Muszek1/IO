@@ -58,10 +58,10 @@ class UserValidationTest {
     void passwordsKeepWhitespaceAndAreBoundedInCodePointsAndUtf8Bytes() {
         String password = " ą bcdefghijklm ";
         assertEquals(password, UserValidation.password(password));
-        assertEquals("😀".repeat(15), UserValidation.password("😀".repeat(15)));
-        assertThrows(InvalidInputException.class, () -> UserValidation.password("😀".repeat(14)));
-        assertEquals("ą".repeat(36), UserValidation.password("ą".repeat(36)));
-        assertThrows(InvalidInputException.class, () -> UserValidation.password("ą".repeat(36) + "a"));
+        assertEquals("😀".repeat(8), UserValidation.password("😀".repeat(8)));
+        assertThrows(InvalidInputException.class, () -> UserValidation.password("😀".repeat(7)));
+        assertEquals("😀".repeat(18), UserValidation.password("😀".repeat(18)));
+        assertThrows(InvalidInputException.class, () -> UserValidation.password("😀".repeat(19)));
         assertThrows(InvalidInputException.class, () -> UserValidation.password(null));
         assertThrows(InvalidInputException.class, () -> UserValidation.password("a".repeat(15) + '\0'));
         assertThrows(InvalidInputException.class, () -> UserValidation.password("a".repeat(15) + Character.MIN_LOW_SURROGATE));

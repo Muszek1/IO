@@ -30,6 +30,9 @@ class AccountHttpSecurity {
                 paths.matcher(HttpMethod.POST, "/api/v1/auth/login"));
         RequestMatcher admin = new OrRequestMatcher(
                 paths.matcher("/api/v1/admin/users"),
+                paths.matcher("/api/v1/admin/users/{userId}"),
+                paths.matcher("/api/v1/admin/users/{userId}/login"),
+                paths.matcher("/api/v1/admin/users/{userId}/password"),
                 paths.matcher("/api/v1/admin/users/{userId}/role"));
         RequestMatcher eventRoutes = paths.matcher("/api/events/**");
         RequestMatcher eventDetails = paths.matcher(HttpMethod.GET, "/api/events/{id}");
@@ -37,7 +40,9 @@ class AccountHttpSecurity {
         RequestMatcher publicEventDetails = request -> eventDetails.matches(request) && !myEvents.matches(request);
         boolean demoMode = environment.matchesProfiles("dev & !standalone")
                 && environment.getProperty("eduevent.dev.stub-auth", Boolean.class, false);
-        RequestMatcher optionalBearer = demoMode ? eventRoutes : publicEventDetails;
+        RequestMatcher publicEvents = new OrRequestMatcher(
+                paths.matcher(HttpMethod.GET, "/api/events"), publicEventDetails);
+        RequestMatcher optionalBearer = demoMode ? eventRoutes : publicEvents;
         http.securityMatcher(new OrRequestMatcher(publicPosts, admin, eventRoutes,
                         paths.matcher("/api/v1/auth/logout"), paths.matcher("/api/v1/users/me"),
                         paths.matcher("/api/v1/users/me/login"), paths.matcher("/api/v1/users/me/password")))

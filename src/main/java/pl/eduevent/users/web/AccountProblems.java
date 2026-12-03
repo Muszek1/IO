@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pl.eduevent.users.api.AccessDeniedException;
 import pl.eduevent.users.api.AccountConflictException;
+import pl.eduevent.users.api.AccountInUseException;
 import pl.eduevent.users.api.InvalidCredentialsException;
 import pl.eduevent.users.api.InvalidInputException;
 import pl.eduevent.users.api.InvalidSessionException;
@@ -55,8 +56,8 @@ class AccountProblems {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    @ExceptionHandler(AccountConflictException.class)
-    ProblemDetail conflict(AccountConflictException ex) {
+    @ExceptionHandler({AccountConflictException.class, AccountInUseException.class})
+    ProblemDetail conflict(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 

@@ -3,6 +3,8 @@ import { accountsApi } from '../api/accountsApi.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { navigate } from '../auth/navigation.js';
 import RoleBadge, { ROLE_LABELS } from '../components/RoleBadge.jsx';
+import { AdminAccountModal } from './AccountModals.jsx';
+import RegisterPage from './RegisterPage.jsx';
 
 // Układ listy z App.jsx projektu referencyjnego: statystyki, zakładki, wyszukiwarka, siatka kart.
 const ROLE_FILTERS = [
@@ -25,6 +27,9 @@ export default function AdminPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingRoles, setPendingRoles] = useState({});
   const [savingId, setSavingId] = useState(null);
+  const [panel, setPanel] = useState('list');
+  const [accountAction, setAccountAction] = useState(null);
+  const [createFormVersion, setCreateFormVersion] = useState(0);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -114,6 +119,27 @@ export default function AdminPage() {
 
   return (
     <>
+      <div className="toolbar">
+        <div className="tabs" aria-label="Administracja kontami">
+          <button type="button" className={`tab ${panel === 'list' ? 'tab-active' : ''}`}
+            aria-pressed={panel === 'list'} onClick={() => { setPanel('list'); loadData(); }}>
+            Lista użytkowników
+          </button>
+          <button type="button" className={`tab ${panel === 'create' ? 'tab-active' : ''}`}
+            aria-pressed={panel === 'create'} onClick={() => setPanel('create')}>
+            Utwórz użytkownika
+          </button>
+        </div>
+      </div>
+      <div hidden={panel !== 'create'}>
+        <RegisterPage adminRequest={withSession} onRegistered={(user) => {
+          setCreateFormVersion((version) => version + 1);
+          setPanel('list');
+          setFeedback(`Utworzono konto „${user.login}” z rolą ${ROLE_LABELS[user.role]}.`);
+          loadData();
+        }} key={createFormVersion} />
+      </div>
+      {panel === 'list' && <>
       <section className="stats-grid">
         <div className="stat-card">
           <span className="stat-label">Wszystkie konta</span>
@@ -244,11 +270,31 @@ export default function AdminPage() {
                     {saving ? 'Zapisywanie...' : 'Zapisz rolę'}
                   </button>
                 </div>
+                <div className="event-actions">
+                  <button type="button" className="btn btn-secondary"
+                    onClick={() => setAccountAction({ user, deleting: false })}>
+                    Edytuj konto
+                  </button>
+                  <button type="button" className="btn btn-danger" aria-label={`Usuń konto ${user.login}`}
+                    onClick={() => setAccountAction({ user, deleting: true })}>
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7" />
+                    </svg>
+                  </button>
+                </div>
               </article>
             );
           })}
         </div>
       )}
+      </>}
+      {accountAction && <AdminAccountModal {...accountAction} onClose={() => setAccountAction(null)}
+        onSaved={(message) => {
+          setAccountAction(null);
+          setFeedback(message);
+          loadData();
+        }} />}
     </>
   );
 }

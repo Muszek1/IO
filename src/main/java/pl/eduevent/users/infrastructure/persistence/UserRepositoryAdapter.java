@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import pl.eduevent.users.api.AccountConflictException;
+import pl.eduevent.users.api.AccountInUseException;
 import pl.eduevent.users.domain.User;
 import pl.eduevent.users.port.UserRepository;
 
@@ -42,6 +43,22 @@ class UserRepositoryAdapter implements UserRepository {
                         && ACCOUNT_UNIQUE_KEYS.contains(error.getConstraint())) {
                     throw new AccountConflictException();
                 }
+            }
+            throw ex;
+        }
+    }
+
+    @Override
+    @Transactional
+    public void deleteById(UUID id) {
+        try {
+            rows.deleteById(id);
+            rows.flush();
+        } catch (DataIntegrityViolationException ex) {
+            // PostgreSQL reports RESTRICT separately from a foreign-key violation.
+            if (ex.getMostSpecificCause() instanceof PSQLException pg
+                    && ("23001".equals(pg.getSQLState()) || "23503".equals(pg.getSQLState()))) {
+                throw new AccountInUseException();
             }
             throw ex;
         }

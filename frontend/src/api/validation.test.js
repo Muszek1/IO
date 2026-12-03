@@ -40,21 +40,20 @@ test('names count code points and reject control characters', () => {
   bad(validateName('An\ud800na'));
 });
 
-test('new password: >= 15 code points and <= 72 UTF-8 bytes', () => {
-  ok(validateNewPassword('a'.repeat(15)));
-  ok(validateNewPassword('a'.repeat(72)));
-  bad(validateNewPassword('a'.repeat(14)));
-  bad(validateNewPassword('a'.repeat(73)));
-  ok(validateNewPassword('ż'.repeat(36))); // 72 bytes
-  bad(validateNewPassword('ż'.repeat(37))); // 74 bytes, 37 characters
-  bad(validateNewPassword('😀'.repeat(14))); // 28 UTF-16 units, but 14 code points
-  bad(validateNewPassword(`${'a'.repeat(15)}\u0000`));
+test('new password: at least 8 code points and at most 72 UTF-8 bytes', () => {
+  ok(validateNewPassword('a'.repeat(8)));
+  ok(validateNewPassword('😀'.repeat(18)));
+  bad(validateNewPassword('a'.repeat(7)));
+  bad(validateNewPassword('😀'.repeat(19)));
+  bad(validateNewPassword('😀'.repeat(7)));
+  bad(validateNewPassword(`${'a'.repeat(8)}\u0000`));
 });
 
 test('existing password has no minimum length', () => {
   ok(validateExistingPassword('x'));
   bad(validateExistingPassword(''));
-  bad(validateExistingPassword('ż'.repeat(37)));
+  ok(validateExistingPassword('ż'.repeat(128)));
+  bad(validateExistingPassword('ż'.repeat(129)));
 });
 
 test('collectErrors keeps only failing fields', () => {

@@ -42,6 +42,12 @@ class SessionRepositoryAdapter implements SessionRepository {
         rows.invalidateAllByUserId(userId);
     }
 
+    @Override
+    @Transactional
+    public void deleteAllByUserId(UUID userId) {
+        rows.deleteAllByUserId(userId);
+    }
+
     private Session snapshot(SessionEntity row) {
         Session session = PersistenceMapper.toDomain(row);
         entityManager.detach(row);

@@ -70,6 +70,7 @@ export function createEventsApi(
   const request = (path, options = {}) => withSession((sessionId) => send(path, options, sessionId));
 
   return {
+    getPublishedEvents: () => request('/events'),
     getCategories: () => request('/categories'),
     getMyEvents: () => request('/events/my'),
     getEventById: (id) => request(`/events/${id}`),

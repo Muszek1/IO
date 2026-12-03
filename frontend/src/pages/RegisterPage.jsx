@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { accountsApi } from '../api/accountsApi.js';
 import FormField from '../components/FormField.jsx';
+import { ROLE_LABELS } from '../components/RoleBadge.jsx';
 import { useFormState } from '../components/useFormState.js';
 import {
   collectErrors,
@@ -18,7 +19,9 @@ const RULES = {
   password: validateNewPassword
 };
 
-export default function RegisterPage({ onRegistered }) {
+export default function RegisterPage({ onRegistered, adminRequest }) {
+  const [role, setRole] = useState('PARTICIPANT');
+  const [created, setCreated] = useState(null);
   const form = useFormState({
     login: '',
     firstName: '',
@@ -32,20 +35,35 @@ export default function RegisterPage({ onRegistered }) {
     e.preventDefault();
     form.setErrorMessage('');
 
-    const errors = collectErrors(form.values, RULES);
-    if (!errors.password && form.values.password !== form.values.passwordRepeat) {
+    const errors = created ? {} : collectErrors(form.values, RULES);
+    if (!created && !errors.password && form.values.password !== form.values.passwordRepeat) {
       errors.passwordRepeat = 'Hasła nie są identyczne.';
     }
     form.setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
     form.setSubmitting(true);
+    let account = created;
     try {
       const { passwordRepeat: _repeat, ...payload } = form.values;
-      onRegistered(await accountsApi.register(payload));
+      if (!adminRequest) {
+        onRegistered(await accountsApi.register(payload));
+        return;
+      }
+      if (!account) {
+        account = await adminRequest((sid) => accountsApi.createUser(sid, payload));
+        setCreated(account);
+        form.setValues((values) => ({ ...values, password: '', passwordRepeat: '' }));
+      }
+      if (account.role !== role) {
+        await adminRequest((sid) => accountsApi.changeUserRole(sid, account.id, role));
+      }
+      onRegistered({ ...account, role });
     } catch (err) {
       form.setErrorMessage(
-        err.status === 409
+        account
+          ? `Konto „${account.login}” utworzono jako uczestnika. Nie potwierdzono przypisania roli. ${err.message}`
+          : err.status === 409
           ? 'Login lub adres e-mail jest już zajęty. Wybierz inne dane.'
           : err.message
       );
@@ -60,55 +78,71 @@ export default function RegisterPage({ onRegistered }) {
       </div>
 
       <form onSubmit={handleSubmit} className="modal-body" noValidate>
-        {form.errorMessage && <div className="alert alert-error">{form.errorMessage}</div>}
+        {form.errorMessage && <div className="alert alert-error" role="alert">{form.errorMessage}</div>}
 
-        <FormField
-          label="Login *"
-          autoComplete="username"
-          placeholder="np. anna.nowak"
-          hint="3–64 znaki: litery ASCII, cyfry, kropki, myślniki, podkreślenia."
-          {...form.fieldProps('login')}
-        />
+        {!created && (
+          <>
+            <FormField
+              label="Login *"
+              autoComplete="username"
+              placeholder="np. anna.nowak"
+              {...form.fieldProps('login')}
+            />
 
-        <div className="form-row">
-          <FormField label="Imię *" autoComplete="given-name" {...form.fieldProps('firstName')} />
-          <FormField label="Nazwisko *" autoComplete="family-name" {...form.fieldProps('lastName')} />
-        </div>
+            <div className="form-row">
+              <FormField label="Imię *" autoComplete="given-name" {...form.fieldProps('firstName')} />
+              <FormField label="Nazwisko *" autoComplete="family-name" {...form.fieldProps('lastName')} />
+            </div>
 
-        <FormField
-          label="Adres e-mail *"
-          type="email"
-          autoComplete="email"
-          placeholder="np. anna.nowak@uczelnia.edu.pl"
-          {...form.fieldProps('email')}
-        />
+            <FormField
+              label="Adres e-mail *"
+              type="email"
+              autoComplete="email"
+              placeholder="np. anna.nowak@uczelnia.edu.pl"
+              {...form.fieldProps('email')}
+            />
 
-        <div className="form-row">
-          <FormField
-            label="Hasło *"
-            type="password"
-            autoComplete="new-password"
-            hint="Co najmniej 15 znaków."
-            {...form.fieldProps('password')}
-          />
-          <FormField
-            label="Powtórz hasło *"
-            type="password"
-            autoComplete="new-password"
-            {...form.fieldProps('passwordRepeat')}
-          />
-        </div>
+            <div className="form-row">
+              <FormField
+                label="Hasło *"
+                type="password"
+                autoComplete="new-password"
+                hint="Minimum 8 znaków."
+                {...form.fieldProps('password')}
+              />
+              <FormField
+                label="Powtórz hasło *"
+                type="password"
+                autoComplete="new-password"
+                {...form.fieldProps('passwordRepeat')}
+              />
+            </div>
 
-        <p className="form-note">
-          Nowe konto otrzymuje rolę uczestnika. Inne role nadaje administrator.
-        </p>
+          </>
+        )}
+        {adminRequest ? (
+          <div className="form-group">
+            <label htmlFor="create-user-role">Rola</label>
+            <select id="create-user-role" value={role} disabled={form.submitting || Boolean(created)}
+              onChange={(e) => setRole(e.target.value)}>
+              {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <p className="form-note">
+            Nowe konto otrzymuje rolę uczestnika. Inne role nadaje administrator.
+          </p>
+        )}
 
         <div className="modal-footer">
-          <a className="btn btn-secondary" href="#/login">
+          {!adminRequest && <a className="btn btn-secondary" href="#/login">
             Mam już konto
-          </a>
+          </a>}
           <button type="submit" className="btn btn-primary" disabled={form.submitting}>
-            {form.submitting ? 'Tworzenie konta...' : 'Zarejestruj się'}
+            {form.submitting ? 'Zapisywanie...' : created ? 'Ponów przypisanie roli'
+              : adminRequest ? 'Utwórz użytkownika' : 'Zarejestruj się'}
           </button>
         </div>
       </form>

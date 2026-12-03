@@ -54,10 +54,11 @@ Opcjonalna zmienna `SESSION_TTL` ustala czas ważności nowej sesji. Domyślna w
 
 | Widok | Dostęp i przeznaczenie |
 |---|---|
+| `#/` | Publiczny katalog opublikowanych wydarzeń z wyszukiwaniem, filtrami i szczegółami |
 | `#/register` i `#/login` | Rejestracja konta uczestnika i logowanie |
 | `#/profile` | Odczyt i edycja profilu zalogowanego użytkownika |
-| `#/admin` | Lista kont i zmiana ról przez `ADMIN` |
-| `#/events` | Zarządzanie wydarzeniami przez `ORGANIZER` lub `ADMIN` |
+| `#/admin` | Lista kont i zmiana ról przez `ADMIN`. Dodatkowe operacje kont są dostępne przez API. |
+| `#/events` | Katalog wydarzeń dla `PARTICIPANT`, zarządzanie wydarzeniami dla `ORGANIZER` lub `ADMIN` |
 
 Pierwszą rolę `ADMIN` nadaje operator bazy. Administrator może następnie nadać rolę `ORGANIZER` z panelu kont. [Instrukcja nadania pierwszej roli ADMIN](frontend/README.md#pierwszy-administrator)
 
@@ -67,12 +68,14 @@ Operacje chronione w obu modułach używają nagłówka `Authorization: Bearer <
 
 | Moduł | REST API | Kontrakty Java |
 |---|---|---|
-| 1 | `/api/v1/auth` — rejestracja, logowanie i wylogowanie. `/api/v1/users/me` — profil, login i hasło. `/api/v1/admin/users` — lista kont i zmiana ról. | `IAuth` — sesje i uwierzytelnianie. `IUserProfile` — profile, role i dane kontaktowe. [Przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md) |
+| 1 | `/api/v1/auth` — rejestracja, logowanie i wylogowanie. `/api/v1/users/me` — profil, login i hasło. `/api/v1/admin/users` — lista, tworzenie i usuwanie kont, zmiana ról i loginów oraz reset haseł. | `IAuth` — sesje i uwierzytelnianie. `IUserProfile` — profile, administracja kontami i dane kontaktowe. [Przewodnik integracyjny](docs/MODULE_1_INTEGRATION_GUIDE.md) |
 | 2 | `GET /api/categories` — kategorie. `POST /api/events` — utworzenie. `GET /api/events/my` — własne wydarzenia. `GET`, `PUT` i `DELETE /api/events/{id}` — szczegóły, edycja i usunięcie. `PATCH /api/events/{id}/publish` i `PATCH /api/events/{id}/archive` — zmiana stanu. | Odczyt wydarzenia po UUID i listowanie opublikowanych wydarzeń, także według zakresu dat. [`EventModuleApi`](src/main/java/pl/eduevent/event/api/EventModuleApi.java) |
 
 Kategorie oraz szczegóły opublikowanych i zarchiwizowanych wydarzeń są publiczne. Wgląd w szkic i zarządzanie istniejącym wydarzeniem wymagają roli organizatora będącego jego właścicielem lub roli administratora. Publikacja dotyczy szkiców, a archiwizacja opublikowanych wydarzeń.
 
 Dokumentacja HTTP jest dostępna po uruchomieniu backendu w [Swagger UI](http://localhost:8080/swagger-ui.html). Moduł 1 ma też [wersjonowany kontrakt OpenAPI](src/main/resources/static/openapi/module-1.yaml), serwowany pod `/openapi/module-1.yaml`.
+
+`GET /api/events` udostępnia publiczny katalog opublikowanych wydarzeń z nazwiskami organizatorów i liczbą wolnych miejsc.
 
 ## Baza danych
 
