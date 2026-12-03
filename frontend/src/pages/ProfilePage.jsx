@@ -3,11 +3,6 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import RoleBadge from '../components/RoleBadge.jsx';
 import { ChangeLoginModal, ChangePasswordModal, EditProfileModal } from './AccountModals.jsx';
 
-const dateFormat = new Intl.DateTimeFormat('pl-PL', {
-  dateStyle: 'long',
-  timeStyle: 'short'
-});
-
 const MODALS = {
   profile: EditProfileModal,
   login: ChangeLoginModal,
@@ -15,7 +10,7 @@ const MODALS = {
 };
 
 export default function ProfilePage() {
-  const { profile, session } = useAuth();
+  const { profile } = useAuth();
   const [openModal, setOpenModal] = useState(null);
   const [feedback, setFeedback] = useState('');
 
@@ -53,16 +48,6 @@ export default function ProfilePage() {
           <div>
             <span className="detail-label">Adres e-mail</span>
             <p className="detail-value">{profile.email}</p>
-          </div>
-          <div>
-            <span className="detail-label">Sesja ważna do</span>
-            <p className="detail-value">
-              {dateFormat.format(new Date(session.expiresAt))}
-            </p>
-          </div>
-          <div>
-            <span className="detail-label">ID konta</span>
-            <p className="detail-value detail-mono">{profile.id}</p>
           </div>
         </div>
 

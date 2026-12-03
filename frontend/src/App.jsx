@@ -75,7 +75,7 @@ function Shell() {
             </div>
           </div>
 
-          {auth.status === 'anonymous' && (
+          {auth.status === 'anonymous' && route !== 'login' && route !== 'register' && (
             <a className="btn btn-secondary" href="#/login">Zaloguj się / Zarejestruj się</a>
           )}
           {auth.status === 'authenticated' && (
@@ -156,15 +156,13 @@ function Shell() {
                 >
                   Mój profil
                 </a>
-                {canManageEvents && (
-                  <a
-                    href="#/events"
-                    className={`tab ${route === 'events' ? 'tab-active' : ''}`}
-                    aria-current={route === 'events' ? 'page' : undefined}
-                  >
-                    Moje wydarzenia
-                  </a>
-                )}
+                <a
+                  href="#/events"
+                  className={`tab ${route === 'events' ? 'tab-active' : ''}`}
+                  aria-current={route === 'events' ? 'page' : undefined}
+                >
+                  {canManageEvents ? 'Moje wydarzenia' : 'Wydarzenia'}
+                </a>
                 {isAdmin && (
                   <a
                     href="#/admin"
@@ -178,9 +176,7 @@ function Shell() {
             </nav>
 
             {route === 'events' ? (
-              canManageEvents ? <EventsPage /> : (
-                <div className="empty-state">Panel wydarzeń jest dostępny dla organizatora i administratora.</div>
-              )
+              <EventsPage key={canManageEvents ? 'manage' : 'catalog'} publicCatalog={!canManageEvents} />
             ) : route === 'admin' ? (
               isAdmin ? (
                 <AdminPage />
