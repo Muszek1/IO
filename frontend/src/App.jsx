@@ -48,6 +48,8 @@ function Shell() {
 
   const isAdmin = auth.profile?.role === 'ADMIN';
   const canManageEvents = isAdmin || auth.profile?.role === 'ORGANIZER';
+  const isCatalog = route === 'catalog' || (route === 'events' && !canManageEvents);
+  const isProfile = !isCatalog && !['admin', 'events'].includes(route);
 
   // Po zalogowaniu ekrany gościa nie mają sensu: adres przechodzi na profil.
   const onGuestRoute = ['', 'login', 'register'].includes(route);
@@ -151,18 +153,27 @@ function Shell() {
               <div className="tabs">
                 <a
                   href="#/profile"
-                  className={`tab ${!['admin', 'events'].includes(route) ? 'tab-active' : ''}`}
-                  aria-current={!['admin', 'events'].includes(route) ? 'page' : undefined}
+                  className={`tab ${isProfile ? 'tab-active' : ''}`}
+                  aria-current={isProfile ? 'page' : undefined}
                 >
                   Mój profil
                 </a>
                 <a
-                  href="#/events"
-                  className={`tab ${route === 'events' ? 'tab-active' : ''}`}
-                  aria-current={route === 'events' ? 'page' : undefined}
+                  href="#/catalog"
+                  className={`tab ${isCatalog ? 'tab-active' : ''}`}
+                  aria-current={isCatalog ? 'page' : undefined}
                 >
-                  {canManageEvents ? 'Moje wydarzenia' : 'Wydarzenia'}
+                  Wydarzenia
                 </a>
+                {canManageEvents && (
+                  <a
+                    href="#/events"
+                    className={`tab ${route === 'events' ? 'tab-active' : ''}`}
+                    aria-current={route === 'events' ? 'page' : undefined}
+                  >
+                    Moje wydarzenia
+                  </a>
+                )}
                 {isAdmin && (
                   <a
                     href="#/admin"
@@ -175,8 +186,10 @@ function Shell() {
               </div>
             </nav>
 
-            {route === 'events' ? (
-              <EventsPage key={canManageEvents ? 'manage' : 'catalog'} publicCatalog={!canManageEvents} />
+            {isCatalog ? (
+              <EventsPage key="catalog" publicCatalog />
+            ) : route === 'events' ? (
+              <EventsPage key="manage" />
             ) : route === 'admin' ? (
               isAdmin ? (
                 <AdminPage />
