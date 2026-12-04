@@ -61,7 +61,7 @@ function Shell() {
   const { status, refreshProfile } = auth;
   useEffect(() => {
     if (status === 'authenticated' && ['admin', 'events'].includes(route)) {
-      refreshProfile().catch(() => {});
+      refreshProfile().catch(() => { });
     }
   }, [status, route, refreshProfile]);
 
@@ -130,7 +130,7 @@ function Shell() {
           ) : route === 'login' ? (
             <LoginPage />
           ) : (
-            <EventsPage publicCatalog />
+            <EventsPage CatalogPage />
           ))}
 
         {auth.status === 'authenticated' && (
@@ -187,7 +187,7 @@ function Shell() {
             </nav>
 
             {isCatalog ? (
-              <EventsPage key="catalog" publicCatalog />
+              <EventsPage key="catalog" CatalogPage />
             ) : route === 'events' ? (
               <EventsPage key="manage" />
             ) : route === 'admin' ? (
