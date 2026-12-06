@@ -105,6 +105,7 @@ Na bazie IO z oryginalną historią Flyway V1/V2 zostaną zastosowane V3 i V4. P
 ## Dokumentacja
 
 - [Przewodnik integracyjny Modułu 1](docs/MODULE_1_INTEGRATION_GUIDE.md) opisuje operacje kont oraz sposób użycia sesji i publicznych interfejsów.
+- [Przewodnik Modułu 3 (Katalog i wyszukiwanie)](docs/MODULE_3_CATALOG_GUIDE.md) opisuje publiczne REST API katalogu, zasady filtrowania/sortowania, interfejsy providerów oraz widoki React.
 - [Diagram ERD](docs/database-erd.md) opisuje wspólny schemat PostgreSQL.
 - [Instrukcja frontendu](frontend/README.md) opisuje konfigurację Vite, widoki i nadanie pierwszej roli administratora.
 

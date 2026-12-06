@@ -4,7 +4,7 @@ import {
   SORT_ORDERS,
   catalogApi as defaultCatalogApi
 } from '../api/catalogApi.js';
-import { useAuth } from '../auth/AuthProvider.jsx';
+import RegistrationActions from '../components/EventRegistrationActions.jsx';
 import CatalogEventDetailsModal, {
   splitStartTime
 } from '../components/CatalogEventDetailsModal.jsx';
@@ -25,13 +25,7 @@ const SORT_OPTIONS = [
   { value: SORT_ORDERS.TITLE_DESC, label: 'Nazwa malejąco (Z–A)' }
 ];
 
-export default function CatalogPage({
-  api = defaultCatalogApi,
-  onNavigateToEnrollment
-}) {
-  const auth = useAuth();
-  const isAuthenticated = auth.status === 'authenticated';
-
+export default function CatalogPage({ api = defaultCatalogApi }) {
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -43,10 +37,10 @@ export default function CatalogPage({
   const [categories, setCategories] = useState([]);
   const [organizerMap, setOrganizerMap] = useState(() => new Map());
   const [knownLocations, setKnownLocations] = useState([]);
+  const [registrationSyncKey, setRegistrationSyncKey] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [enrollNotice, setEnrollNotice] = useState('');
 
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
@@ -221,16 +215,21 @@ export default function CatalogPage({
     setDetailsLoading(false);
   };
 
-  const handleEnroll = (eventId, title) => {
-    handleCloseDetails();
-    if (typeof onNavigateToEnrollment === 'function') {
-      onNavigateToEnrollment(eventId);
-      return;
-    }
-    setEnrollNotice(
-      `Wybrano zapis na wydarzenie „${title}” (eventId: ${eventId}). Zapisy realizuje Moduł 4.`
-    );
-  };
+  const handleModalRegistrationChanged = useCallback(
+    async (eventId) => {
+      setRegistrationSyncKey((prev) => prev + 1);
+      await fetchCatalog();
+      try {
+        const refreshed = await api.getEventDetails(eventId);
+        setSelectedItem(refreshed);
+      } catch (err) {
+        setDetailsError(
+          err.message || 'Nie udało się odświeżyć szczegółów wybranego wydarzenia.'
+        );
+      }
+    },
+    [api, fetchCatalog]
+  );
 
   const renderFilterValueControl = () => {
     switch (filterType) {
@@ -341,19 +340,6 @@ export default function CatalogPage({
           </button>
         )}
       </div>
-
-      {enrollNotice && (
-        <div className="alert alert-success alert-row" role="status">
-          <span>{enrollNotice}</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={() => setEnrollNotice('')}
-          >
-            Zamknij
-          </button>
-        </div>
-      )}
 
       {error && (
         <div className="alert alert-error alert-row" role="alert">
@@ -494,17 +480,13 @@ export default function CatalogPage({
                   >
                     Szczegóły
                   </button>
-
-                  {isAuthenticated && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => handleEnroll(event.id, event.title)}
-                    >
-                      Zapisz się
-                    </button>
-                  )}
                 </div>
+
+                <RegistrationActions
+                  key={`${event.id}-${registrationSyncKey}`}
+                  event={event}
+                  onChanged={fetchCatalog}
+                />
               </article>
             );
           })}
@@ -516,9 +498,8 @@ export default function CatalogPage({
           catalogEvent={selectedItem}
           loading={detailsLoading}
           error={detailsError}
-          isAuthenticated={isAuthenticated}
           onClose={handleCloseDetails}
-          onEnroll={handleEnroll}
+          onRegistrationChanged={handleModalRegistrationChanged}
         />
       )}
     </>
